@@ -2,7 +2,7 @@
   "schema_version": 1,
   "adapter_id": "avito",
   "module": "messaging",
-  "revision": 1,
+  "revision": 2,
   "selectors": [
     "[data-message-id]",
     "[data-marker='message']"
@@ -49,6 +49,11 @@
       {
         "selector": ".message-body",
         "text": true
+      }
+    ],
+    "listing-id": [
+      {
+        "attribute": "data-listing-id"
       }
     ]
   }
