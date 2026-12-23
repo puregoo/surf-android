@@ -2,6 +2,11 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'org.surfandroid.app'
  compileSdk 35
- defaultConfig { applicationId 'org.surfandroid.app'; minSdk 26; targetSdk 35; versionCode 3; versionName '0.1.2'; testInstrumentationRunner 'android.test.InstrumentationTestRunner' }
+ defaultConfig { applicationId 'org.surfandroid.app'; minSdk 26; targetSdk 35; versionCode 3; versionName '0.1.2'; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+ androidTestImplementation 'androidx.test:runner:1.6.2'
+ androidTestImplementation 'junit:junit:4.13.2'
 }
