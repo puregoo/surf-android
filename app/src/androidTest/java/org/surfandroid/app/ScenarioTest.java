@@ -7,6 +7,21 @@ import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 public class ScenarioTest {
+ @Test public void rejectedPromiseDoesNotBlockQueue() throws Exception {
+ android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
+ CountDownLatch done=new CountDownLatch(2);
+ String[] values=new String[2];
+ try{
+ ins.runOnMainSync(()->{
+ BrowserSession.localFixture=true;
+ assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/reject",Arrays.asList("Promise.reject(new Error('test'))"),v->{values[0]=v;done.countDown();}));
+ assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/recover",Arrays.asList("21*2"),v->{values[1]=v;done.countDown();}));
+ });
+ assertTrue(done.await(90,TimeUnit.SECONDS));
+ assertNull(values[0]);assertNotNull(values[1]);
+ assertEquals("42",new org.json.JSONArray(values[1]).getString(0));
+ }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
+ }
  @Test public void scenarioAndQueue() throws Exception {
  android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
  CountDownLatch done=new CountDownLatch(2);
@@ -17,7 +32,7 @@ public class ScenarioTest {
  BrowserSession.localFixture=true;
  original[0]=BrowserSession.get(ins.getTargetContext());
  assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/task",Arrays.asList("document.getElementById('value').textContent='42'","Number(document.getElementById('value').textContent)"),v->{values[0]=v;restored[0]=BrowserSession.HOME.equals(original[0].getUrl());done.countDown();}));
- assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/next",Arrays.asList("6*7"),v->{values[1]=v;restored[1]=BrowserSession.HOME.equals(original[0].getUrl());done.countDown();}));
+ assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/next",Arrays.asList("new Promise(resolve=>setTimeout(()=>resolve(42),200))"),v->{values[1]=v;restored[1]=BrowserSession.HOME.equals(original[0].getUrl());done.countDown();}));
  });
  assertTrue("Scenario timeout",done.await(90,TimeUnit.SECONDS));
  assertNotNull(values[0]);assertNotNull(values[1]);
