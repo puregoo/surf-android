@@ -13,5 +13,11 @@ final class DiagnosticLog {
  }
  static synchronized long revision(){return revision;}
  static synchronized String snapshot(){return android.text.TextUtils.join("\n",entries);}
+ static synchronized String snapshot(String category){
+ if("ALL".equals(category))return snapshot();
+ StringBuilder out=new StringBuilder();
+ for(String entry:entries){int pos=entry.indexOf(' ');if(pos>=0&&entry.startsWith("["+category+"] ",pos+1)){if(out.length()>0)out.append('\n');out.append(entry);}}
+ return out.toString();
+ }
  static synchronized void clear(){entries.clear();revision++;}
 }
