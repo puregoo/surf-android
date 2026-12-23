@@ -1,20 +1,30 @@
 # Surf roadmap
 
 ## 0.1.3 baseline
-Single WebView, local serial scenarios, Promise handling, timeout and renderer recovery. CI run 51448984015 passed. Physical device and actual renderer termination remain unverified.
+Single WebView, serial local scenarios, Promise timeout and simulated renderer recovery. CI run 51448984015 passed; physical phone validation pending.
 
-## 0.1.4 universal event routing
-- Separate event acquisition, durable SQLite outbox, server delivery and optional Android notification delivery.
-- Event identity: platform, connection, module, event ID, type and timestamp. Deduplicate before notification; retry server delivery independently.
-- Notification profiles: gateway (auth and critical errors only), hybrid, full, custom including all event notifications disabled.
-- Separate Android notification channels for messages, bookings, agent activity, intervention, authentication and errors. Foreground service notification remains independent.
-- Respect Android notification permission; never stop event ingestion when permission is denied.
-- No second WebView or dedicated notification thread. Web Push is not assumed available in WebView; use permitted platform event sources.
-- Hide message content on lock screen by default.
-- Remote execution remains local-only until authenticated transport, explicit domain allowlist and audit controls exist.
+## 0.1.4 diagnostics-first event core
+Bounded in-memory diagnostic log, raw observation / parsed / normalized event stages, category filters, copy and clear. No persistent event database yet. Sensitive message text opt-in; no cookies, credentials or tokens in logs. No additional WebView or permanent worker. Notification policy and native channels independent of event acquisition; connect after capture validation.
 
-## 0.2.0 UI and ownership
-Per-category settings, notification deep links, optional direct reply and agent handoff. Server-authoritative conversation ownership: automatic, manual, approval, temporary takeover. Atomic ownership checks before send, idempotency and audit; do not infer exclusive ownership from local UI alone.
+## 0.2.0 UI
+Collapsible diagnostic panel, profiles, notification settings and resource diagnostics.
 
-## Later
-Avito messaging and booking adapters, durable synchronization, account pairing, multi-tenant server and agent API. Optional FCM for server-originated events, not a substitute for platform event acquisition.
+## 0.3.0 Messaging
+Validate permitted Avito message acquisition and normalized events on real device.
+
+## 0.4.0 Appointments
+Online service appointments and hourly rental, not accommodation booking. Use appointments module and appointment.created/updated/cancelled events. Validate capture on real device before database design. APK delivery at functional milestones; retain CI compile and tests.
+
+## 0.5.0 Persistence
+SQLite durable outbox and deduplication only after capture validation.
+
+## 0.6.0 Synchronization
+Authenticated HTTPS, idempotency, retries, independent notification delivery.
+
+## 0.7.0 Control plane and agents
+Stable HTTPS bootstrap domain, authenticated account/device assignment, versioned endpoint discovery, cached assignment with expiry, HTTPS endpoint validation, scoped device credentials, migration and retry. Initially one data server; later per-tenant assignment. Separate control plane from data plane. Remote execution remains local-only until authenticated transport, explicit domain allowlist and audit controls exist.
+Server-authoritative conversation ownership: automatic, manual, approval, temporary takeover. Atomic checks before send, idempotency and audit.
+Optional FCM for server-originated events, not a substitute for platform acquisition.
+
+## 0.9.0 Optimization
+Physical device stress tests, RAM, CPU, battery, long-running recovery.
