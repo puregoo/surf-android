@@ -64,4 +64,21 @@ public class DomObserverTest {
  assertEquals(0,ObservedEvent.normalizeDialog(row).getInt("unread_count"));assertEquals("42",steps.getString(6));
  }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
  }
+ @Test public void recycledVirtualRow()throws Exception{
+ android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
+ String extraction=AdapterRuntime.script(AdapterRuntime.load(ins.getTargetContext(),"messaging"),AdapterRuntime.load(ins.getTargetContext(),"appointments"));
+ CountDownLatch done=new CountDownLatch(1);String[] result=new String[1];
+ try{
+ ins.runOnMainSync(()->{BrowserSession.localFixture=true;assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/recycle",Arrays.asList(
+ DomObserver.installScript(),
+ "for(let i=0;i<101;i++){let e=document.createElement('div');e.setAttribute('data-message-id','m'+i);document.body.appendChild(e)};true",
+ extraction,
+ "document.querySelector('[data-message-id=m100]').setAttribute('data-message-id','replacement');true",
+ extraction,extraction,extraction
+ ),v->{result[0]=v;done.countDown();}));});
+ assertTrue(done.await(60,TimeUnit.SECONDS));assertNotNull(result[0]);JSONArray steps=new JSONArray(result[0]);
+ assertEquals(1,new JSONObject(steps.getString(4)).getInt("recycled"));
+ JSONArray rows=new JSONObject(steps.getString(6)).getJSONArray("messageRows");assertEquals("replacement",rows.getJSONObject(0).getString("id"));
+ }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
+ }
 }
