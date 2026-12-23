@@ -23,7 +23,7 @@ final class AdapterUpdates {
  new Thread(()->{try{
  JSONObject manifest=new JSONObject(download("manifest.json",32768));if(manifest.getInt("schema_version")!=1)throw new IOException("Manifest schema");
  AdapterStore store=new AdapterStore(app,key);
- for(String module:new String[]{"messaging","appointments"}){try{
+ for(String module:new String[]{"messaging","appointments","dialogs"}){try{
  JSONObject entry=manifest.getJSONObject("modules").getJSONObject(module);
  if(entry.getInt("revision")<=store.load(module).getInt("revision"))continue;
  String name=entry.getString("file");if(!name.matches("avito-"+module+"-[0-9]+[.]json"))throw new IOException("Invalid filename");
