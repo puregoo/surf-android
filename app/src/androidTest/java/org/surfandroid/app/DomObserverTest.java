@@ -43,4 +43,25 @@ public class DomObserverTest {
  java.util.Set<String> ids=new java.util.HashSet<>();for(int i=9;i<=11;i++){JSONObject batch=new JSONObject(steps.getString(i));assertEquals(i<11,batch.getBoolean("more"));JSONArray rows=batch.getJSONArray("messageRows");for(int j=0;j<rows.length();j++)assertTrue(ids.add(rows.getJSONObject(j).getString("id")));}assertEquals(251,ids.size());assertEquals(0,changed.getJSONObject("messageQuality").getInt("missingId"));assertFalse(changed.getJSONObject("appointmentQuality").getBoolean("error"));assertFalse(new JSONObject(steps.getString(12)).has("messages"));
  }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
  }
+ @Test public void switchDictionaryOnSameDocument()throws Exception{
+ android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
+ JSONObject m=AdapterRuntime.load(ins.getTargetContext(),"messaging"),a=AdapterRuntime.load(ins.getTargetContext(),"appointments"),d=AdapterRuntime.load(ins.getTargetContext(),"dialogs");
+ String before=AdapterRuntime.script(m,a,d);
+ d.put("revision",2).put("selectors",new JSONArray().put(".new-dialog"));
+ String after=AdapterRuntime.script(m,a,d);
+ CountDownLatch done=new CountDownLatch(1);String[] result=new String[1];
+ try{
+ ins.runOnMainSync(()->{BrowserSession.localFixture=true;assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/hot",Arrays.asList(
+ DomObserver.installScript(),
+ "window.surfFixtureSentinel=42;document.body.innerHTML='<div class=new-dialog data-conversation-id=c2 data-unread-count=0></div>';true",
+ before,
+ "window.__surfDomObserver.observer.disconnect();delete window.__surfDomObserver;true",
+ DomObserver.installScript(),after,"window.surfFixtureSentinel"
+ ),v->{result[0]=v;done.countDown();}));});
+ assertTrue(done.await(60,TimeUnit.SECONDS));assertNotNull(result[0]);JSONArray steps=new JSONArray(result[0]);
+ assertEquals(0,new JSONObject(steps.getString(2)).getInt("dialogs"));
+ JSONObject row=new JSONObject(steps.getString(5)).getJSONArray("dialogRows").getJSONObject(0);
+ assertEquals(0,ObservedEvent.normalizeDialog(row).getInt("unread_count"));assertEquals("42",steps.getString(6));
+ }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
+ }
 }
