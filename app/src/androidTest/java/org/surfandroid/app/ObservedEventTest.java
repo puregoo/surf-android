@@ -18,6 +18,18 @@ public class ObservedEventTest {
  row.put("status","confirmed");assertTrue(ObservedEvent.changed(ObservedEvent.normalize(row,true)));
  ObservedEvent.reset();assertTrue(ObservedEvent.changed(ObservedEvent.normalize(row,true)));
  }
+ @Test public void cancellationAndServices() throws Exception {
+ JSONObject row=new JSONObject().put("id","a1").put("status","Отменена нами").put("services",new JSONArray().put(new JSONObject().put("name","Service A").put("price","1000")).put(new JSONObject().put("name","Service B")));
+ JSONObject event=ObservedEvent.normalize(row,true);
+ assertEquals("cancelled_by_provider",event.getString("status"));assertEquals(2,event.getJSONArray("services").length());
+ row.put("status","Отменена клиентом");assertEquals("cancelled_by_client",ObservedEvent.normalize(row,true).getString("status"));
+ row.put("status","Отменена");assertEquals("cancelled",ObservedEvent.normalize(row,true).getString("status"));
+ }
+ @Test public void captureIndependentOfDisplay() throws Exception {
+ ObservedEvent.setShowText(false);
+ StringBuilder body=new StringBuilder();for(int i=0;i<2000;i++)body.append('x');
+ assertEquals(body.toString(),ObservedEvent.normalize(new JSONObject().put("id","m1").put("text",body.toString()),false).getString("text"));
+ }
  @Test public void privacyAndFilter() throws Exception {
  try{
  ObservedEvent.setShowText(false);ObservedEvent.reset();DiagnosticLog.clear();
