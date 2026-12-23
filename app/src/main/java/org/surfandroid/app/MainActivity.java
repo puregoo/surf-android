@@ -6,6 +6,7 @@ import android.webkit.*;
 import android.widget.*;
 public class MainActivity extends Activity {
  private ProfileManager profiles;
+ private final ResourceProfiler profiler=new ResourceProfiler();
  private LinearLayout root;
  private TextView status;
  private final Handler h=new Handler(Looper.getMainLooper());
@@ -22,19 +23,23 @@ public class MainActivity extends Activity {
  button(bar,"Home",()->BrowserSession.get(this).loadUrl(BrowserSession.HOME));
  button(bar,"Reload",()->BrowserSession.get(this).reload());
  button(bar,"Settings",()->settings());
+ button(bar,"Info",()->diagnostics());
  root.addView(bar);root.addView(status);setContentView(root);handleToggle(getIntent());
  }
  private void button(LinearLayout bar,String label,Runnable action){Button b=new Button(this);b.setText(label);b.setOnClickListener(v->action.run());bar.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
  private void handleToggle(Intent i){if("org.surfandroid.TOGGLE".equals(i.getAction())){i.setAction(null);profiles.save(!profiles.active(),profiles.heartbeat(),profiles.recovery(),profiles.interval());}}
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleToggle(i);applyProfile();}
  private void applyProfile(){Intent i=new Intent(this,SurfCoreService.class);if(profiles.active()){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);startForegroundService(i);}else stopService(i);}
+ private void diagnostics(){new AlertDialog.Builder(this).setTitle("Resource diagnostics").setMessage(profiler.sample()+"\nWeb: "+BrowserSession.health).setPositiveButton("OK",null).show();}
  private void settings(){
  LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(24,12,24,12);
  CheckBox a=new CheckBox(this);a.setText("Active background mode");a.setChecked(profiles.active());l.addView(a);
  CheckBox j=new CheckBox(this);j.setText("JavaScript heartbeat");j.setChecked(profiles.heartbeat());l.addView(j);
  CheckBox r=new CheckBox(this);r.setText("Recover crashed renderer");r.setChecked(profiles.recovery());l.addView(r);
+ CheckBox wake=new CheckBox(this);wake.setText("Wake CPU during background JS checks");wake.setChecked(profiles.wakeLock());l.addView(wake);
+ Button battery=new Button(this);battery.setText(getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())?"Battery optimization: exempt":"Battery optimization: enabled");battery.setOnClickListener(v->{try{startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(ActivityNotFoundException e){Toast.makeText(this,"Battery settings unavailable",Toast.LENGTH_SHORT).show();}});l.addView(battery);
  Spinner s=new Spinner(this);s.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"15 seconds","60 seconds","300 seconds"}));s.setSelection(profiles.interval()==15?0:profiles.interval()==300?2:1);l.addView(s);
- new AlertDialog.Builder(this).setTitle("Surf settings").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{profiles.save(a.isChecked(),j.isChecked(),r.isChecked(),new int[]{15,60,300}[s.getSelectedItemPosition()]);applyProfile();}).show();}
+ new AlertDialog.Builder(this).setTitle("Surf settings").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{profiles.setWakeLock(wake.isChecked());profiles.save(a.isChecked(),j.isChecked(),r.isChecked(),new int[]{15,60,300}[s.getSelectedItemPosition()]);applyProfile();}).show();}
  @Override protected void onResume(){super.onResume();BrowserSession.attach(this,root);applyProfile();h.removeCallbacks(tick);h.post(tick);}
  @Override protected void onPause(){h.removeCallbacks(tick);monitor.cancel();CookieManager.getInstance().flush();super.onPause();}
  @Override protected void onStop(){BrowserSession.detach();if(!profiles.active()&&!SurfCoreService.running)BrowserSession.releaseIfDetached();super.onStop();}
