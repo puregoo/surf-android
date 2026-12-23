@@ -4,6 +4,7 @@ on:
     paths:
       - 'app/**'
       - 'settings.gradle'
+      - 'gradle.properties'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 permissions:
@@ -32,7 +33,7 @@ jobs:
             "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
           fi
       - name: Build and lint
-        run: gradle -Pandroid.useAndroidX=true --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
+        run: gradle --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
       - name: Upload lint report
         if: always()
         uses: actions/upload-artifact@v5
