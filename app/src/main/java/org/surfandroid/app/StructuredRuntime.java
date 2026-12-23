@@ -1,6 +1,12 @@
 package org.surfandroid.app;
 import org.json.*;
 final class StructuredRuntime {
+ static void validate(JSONObject p)throws JSONException{
+ for(String k:new String[]{"roots","message_id","author","text","channel","unread","cursor"}){
+ JSONArray a=p.getJSONArray(k);if(a.length()<1||a.length()>8)throw new JSONException("Path count");
+ for(int i=0;i<a.length();i++){String v=a.getString(i);if(!(k.equals("roots")&&v.isEmpty())&&!v.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*){0,5}"))throw new JSONException("Invalid path");}}
+ for(String k:new String[]{"messages","dialogs","counters","chunks","image","more"})if(!p.getString(k).matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*){0,5}"))throw new JSONException("Invalid path");
+ }
  private final JSONObject rules;
  StructuredRuntime(JSONObject rules){this.rules=rules;}
  private static Object at(JSONObject o,String path){
