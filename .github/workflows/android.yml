@@ -33,11 +33,18 @@ jobs:
           fi
       - name: Build and lint
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
       - name: Verify APK signature
         run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk'
       - uses: actions/upload-artifact@v5
         with:
-          name: surf-android-0.1.1-debug
+          name: surf-android-0.1.2-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
