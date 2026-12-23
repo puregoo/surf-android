@@ -1,0 +1,38 @@
+package org.surfandroid.app;
+import android.content.Context;
+import android.util.AtomicFile;
+import org.json.*;
+import java.io.*;
+import java.security.*;
+final class AdapterStore {
+ private final Context context;
+ private final PublicKey key;
+ AdapterStore(Context c,PublicKey key){context=c.getApplicationContext();this.key=key;}
+ private AtomicFile file(String module){if(!"messaging".equals(module)&&!"appointments".equals(module))throw new IllegalArgumentException();return new AtomicFile(new File(context.getFilesDir(),"adapter-"+module+".json"));}
+ private JSONObject verify(String module,JSONObject envelope)throws Exception{
+ String payload=envelope.getString("payload");
+ if(key==null)throw new GeneralSecurityException("No trusted key");
+ Signature sig=Signature.getInstance("SHA256withRSA");sig.initVerify(key);sig.update(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+ if(!sig.verify(android.util.Base64.decode(envelope.getString("signature"),android.util.Base64.DEFAULT)))throw new GeneralSecurityException("Invalid signature");
+ return AdapterRuntime.parse(payload,module);
+ }
+ private JSONObject state(String module)throws Exception{return new JSONObject(new String(file(module).readFully(),java.nio.charset.StandardCharsets.UTF_8));}
+ synchronized JSONObject load(String module)throws Exception{
+ try{return verify(module,state(module).getJSONObject("current"));}catch(Exception e){try{return verify(module,state(module).getJSONObject("previous"));}catch(Exception ignored){return AdapterRuntime.load(context,module);}}
+ }
+ private void write(String module,JSONObject state)throws Exception{
+ AtomicFile f=file(module);FileOutputStream out=f.startWrite();try{out.write(state.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));f.finishWrite(out);}catch(Exception e){f.failWrite(out);throw e;}
+ }
+ synchronized boolean install(String module,JSONObject envelope)throws Exception{
+ JSONObject candidate=verify(module,envelope);JSONObject old=new JSONObject();try{old=state(module);}catch(Exception ignored){}
+ int revision=candidate.getInt("revision");if(revision<=Math.max(load(module).getInt("revision"),old.optInt("high_water",0)))return false;
+ JSONObject next=new JSONObject().put("current",envelope).put("high_water",revision);
+ if(old.has("current")){try{verify(module,old.getJSONObject("current"));next.put("previous",old.getJSONObject("current"));}catch(Exception ignored){}}
+ write(module,next);return true;
+ }
+ synchronized void rollback(String module)throws Exception{
+ JSONObject old=state(module),next=new JSONObject().put("high_water",old.optInt("high_water",0));
+ if(old.has("previous")){verify(module,old.getJSONObject("previous"));next.put("current",old.getJSONObject("previous"));}
+ write(module,next);
+ }
+}
