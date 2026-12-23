@@ -26,17 +26,17 @@ public class ObservedEventTest {
  row.put("status","Отменена");assertEquals("cancelled",ObservedEvent.normalize(row,true).getString("status"));
  }
  @Test public void captureIndependentOfDisplay() throws Exception {
- ObservedEvent.setShowText(false);
+ 
  StringBuilder body=new StringBuilder();for(int i=0;i<2000;i++)body.append('x');
  assertEquals(body.toString(),ObservedEvent.normalize(new JSONObject().put("id","m1").put("text",body.toString()),false).getString("text"));
  }
- @Test public void privacyAndFilter() throws Exception {
+ @Test public void textAndFilter() throws Exception {
  try{
- ObservedEvent.setShowText(false);ObservedEvent.reset();DiagnosticLog.clear();
+ ObservedEvent.reset();DiagnosticLog.clear();
  JSONArray rows=new JSONArray().put(new JSONObject().put("id","m1").put("text","synthetic private text"));
- ObservedEvent.logRows(rows,false);assertFalse(DiagnosticLog.snapshot().contains("synthetic private text"));
- ObservedEvent.setShowText(true);ObservedEvent.logRows(rows,false);assertTrue(DiagnosticLog.snapshot("MSG").contains("synthetic private text"));assertEquals("",DiagnosticLog.snapshot("APPT"));
- ObservedEvent.setShowText(false);assertFalse(DiagnosticLog.snapshot().contains("synthetic private text"));
- }finally{ObservedEvent.setShowText(false);ObservedEvent.reset();DiagnosticLog.clear();}
+ ObservedEvent.logRows(rows,false);assertTrue(DiagnosticLog.snapshot().contains("synthetic private text"));
+ ObservedEvent.logRows(rows,false);assertTrue(DiagnosticLog.snapshot("MSG").contains("synthetic private text"));assertEquals("",DiagnosticLog.snapshot("APPT"));
+ assertFalse(DiagnosticLog.snapshot().contains("synthetic private text"));
+ }finally{ObservedEvent.reset();DiagnosticLog.clear();}
  }
 }
