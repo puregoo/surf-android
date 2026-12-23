@@ -1,0 +1,34 @@
+package org.surfandroid.app;
+import android.content.Context;
+import org.json.*;
+import java.io.*;
+final class AdapterRuntime {
+ static JSONObject parse(String raw,String module) throws JSONException {
+ if(raw.length()>65536)throw new JSONException("Package too large");
+ JSONObject p=new JSONObject(raw);
+ if(p.getInt("schema_version")!=1||!"avito".equals(p.getString("adapter_id"))||!module.equals(p.getString("module"))||p.getInt("revision")<1)throw new JSONException("Incompatible package");
+ validateObject(p,true);if(p.has("services"))validateObject(p.getJSONObject("services"),false);
+ return p;
+ }
+ private static void validateObject(JSONObject p,boolean identity) throws JSONException {
+ JSONArray selectors=p.getJSONArray("selectors");if(selectors.length()<1||selectors.length()>8)throw new JSONException("Selector count");
+ for(int i=0;i<selectors.length();i++)check(selectors.getString(i));
+ JSONObject fields=p.getJSONObject("fields");if(fields.length()>32||(identity&&!fields.has("id")))throw new JSONException("Fields");
+ java.util.Iterator<String> keys=fields.keys();while(keys.hasNext()){
+ String key=keys.next();if(!key.matches("[a-z][a-z0-9_-]{0,40}")||"constructor".equals(key)||"prototype".equals(key))throw new JSONException("Field name");
+ JSONArray rules=fields.getJSONArray(key);if(rules.length()<1||rules.length()>8)throw new JSONException("Rules");
+ for(int i=0;i<rules.length();i++){JSONObject rule=rules.getJSONObject(i);if(rule.has("selector"))check(rule.getString("selector"));if(rule.has("attribute")){if(!rule.getString("attribute").matches("data-[a-z0-9-]{1,60}"))throw new JSONException("Attribute");}else if(!rule.optBoolean("text"))throw new JSONException("Source");}
+ }}
+ private static void check(String s)throws JSONException{if(s.trim().isEmpty()||s.length()>512)throw new JSONException("Selector length");}
+ static JSONObject load(Context c,String module)throws IOException,JSONException{
+ try(InputStream in=c.getAssets().open("adapters/avito-"+module+".json");ByteArrayOutputStream out=new ByteArrayOutputStream()){
+ byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>65536)throw new IOException("Package too large");}return parse(out.toString("UTF-8"),module);}
+ }
+ static String script(JSONObject messages,JSONObject appointments){
+ return "(()=>{const s=window.__surfDomObserver;if(!s)return null;if(!s.dirty)return {changes:0};"+
+ "const nodes=(root,selectors)=>{const set=new Set();for(const q of selectors){try{for(const e of root.querySelectorAll(q))set.add(e)}catch(e){}}return Array.from(set)};"+
+ "const fields=(e,rules)=>{const o=Object.create(null);for(const [key,choices] of Object.entries(rules)){for(const r of choices){let n=e;try{if(r.selector)n=e.querySelector(r.selector)}catch(err){continue}if(!n)continue;const v=r.attribute?n.getAttribute(r.attribute):n.textContent;if(v!==null&&v.trim()!==''){o[key]=v;break}}}return o};"+
+ "const read=(p)=>{const all=nodes(document,p.selectors),rows=[];for(const e of all){const o=fields(e,p.fields);if(!o.id)continue;if(p.services)o.services=nodes(e,p.services.selectors).slice(0,100).map(n=>fields(n,p.services.fields));if(p.status_mapping&&o.status){const k=o.status.trim().toLowerCase();if(Object.prototype.hasOwnProperty.call(p.status_mapping,k))o.status=p.status_mapping[k]}rows.push(o);if(rows.length>=100)break}return {count:all.length,rows}};"+
+ "const m=read("+messages.toString()+"),a=read("+appointments.toString()+");const changes=s.changes;s.dirty=false;s.changes=0;return {changes,messages:m.count,appointments:a.count,messageRows:m.rows,appointmentRows:a.rows}})()";
+ }
+}
