@@ -9,11 +9,14 @@ final class AdapterUpdates {
  private static final String BASE="https://puregoo.github.io/surf-android/adapters/";
  private static boolean running;
  private static long last;
- static PublicKey trustedKey(Context c){
- try(InputStream in=c.getAssets().open("adapters/public-key.der")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[1024];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>8192)return null;}return KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(out.toByteArray()));}catch(Exception e){return null;}
+ private static boolean keyLoaded;
+ private static PublicKey cachedKey;
+ static synchronized PublicKey trustedKey(Context c){if(keyLoaded)return cachedKey;keyLoaded=true;
+ try(InputStream in=c.getAssets().open("adapters/public-key.der")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[1024];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>8192)return null;}return cachedKey=KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(out.toByteArray()));}catch(Exception e){return null;}
  }
  static synchronized void check(Context c){
- Context app=c.getApplicationContext();PublicKey key=trustedKey(app);if(key==null||running||(last!=0&&android.os.SystemClock.elapsedRealtime()-last<21600000L))return;
+ if(running||(last!=0&&android.os.SystemClock.elapsedRealtime()-last<21600000L))return;
+ Context app=c.getApplicationContext();PublicKey key=trustedKey(app);if(key==null)return;
  running=true;last=android.os.SystemClock.elapsedRealtime();
  new Thread(()->{try{
  JSONObject manifest=new JSONObject(download("manifest.json",32768));if(manifest.getInt("schema_version")!=1)throw new IOException("Manifest schema");
