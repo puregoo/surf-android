@@ -40,7 +40,7 @@ public class DomObserverTest {
  JSONObject appt=ObservedEvent.normalize(changed.getJSONArray("appointmentRows").getJSONObject(0),true);
  assertEquals("appointment.observed",appt.getString("type"));assertEquals("confirmed",appt.getString("status"));assertFalse(appt.has("start"));assertEquals("Fixture client",appt.getString("client_name"));assertEquals("Fixture provider",appt.getString("provider_name"));assertEquals("1500",appt.getString("total_price"));assertEquals("c1",appt.getString("conversation_id"));assertEquals("Service A",appt.getJSONArray("services").getJSONObject(0).getString("name"));
  assertFalse(new JSONObject(steps.getString(7)).has("messages"));
- java.util.Set<String> ids=new java.util.HashSet<>();for(int i=9;i<=11;i++){JSONObject batch=new JSONObject(steps.getString(i));assertEquals(i<11,batch.getBoolean("more"));JSONArray rows=batch.getJSONArray("messageRows");for(int j=0;j<rows.length();j++)assertTrue(ids.add(rows.getJSONObject(j).getString("id")));}assertEquals(251,ids.size());assertFalse(new JSONObject(steps.getString(12)).has("messages"));
+ java.util.Set<String> ids=new java.util.HashSet<>();for(int i=9;i<=11;i++){JSONObject batch=new JSONObject(steps.getString(i));assertEquals(i<11,batch.getBoolean("more"));JSONArray rows=batch.getJSONArray("messageRows");for(int j=0;j<rows.length();j++)assertTrue(ids.add(rows.getJSONObject(j).getString("id")));}assertEquals(251,ids.size());assertEquals(0,changed.getJSONObject("messageQuality").getInt("missingId"));assertFalse(changed.getJSONObject("appointmentQuality").getBoolean("error"));assertFalse(new JSONObject(steps.getString(12)).has("messages"));
  }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
  }
 }
