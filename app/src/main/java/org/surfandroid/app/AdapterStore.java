@@ -9,7 +9,7 @@ final class AdapterStore {
  private final Context context;
  private final PublicKey key;
  AdapterStore(Context c,PublicKey key){context=c.getApplicationContext();this.key=key;}
- private AtomicFile file(String module){if(!"messaging".equals(module)&&!"appointments".equals(module)&&!"dialogs".equals(module))throw new IllegalArgumentException();return new AtomicFile(new File(context.getFilesDir(),"adapter-"+module+".json"));}
+ private AtomicFile file(String module){if(!"messaging".equals(module)&&!"appointments".equals(module)&&!"dialogs".equals(module)&&!"account".equals(module))throw new IllegalArgumentException();return new AtomicFile(new File(context.getFilesDir(),"adapter-"+module+".json"));}
  private JSONObject verify(String module,JSONObject envelope)throws Exception{
  String payload=envelope.getString("payload");
  if(key==null)throw new GeneralSecurityException("No trusted key");
