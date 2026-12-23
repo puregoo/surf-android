@@ -6,7 +6,7 @@ a=p.parse_args()
 out=pathlib.Path(a.output)/"adapters"
 out.mkdir(parents=True,exist_ok=True)
 manifest={"schema_version":1,"modules":{}}
-for module in ("messaging","appointments"):
+for module in ("messaging","appointments","dialogs"):
     raw=pathlib.Path(f"app/src/main/assets/adapters/avito-{module}.json").read_bytes()
     obj=json.loads(raw)
     assert obj["module"]==module and obj["schema_version"]==1
