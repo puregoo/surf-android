@@ -84,7 +84,7 @@ public final class BrowserSession {
  if(web!=null)return web;
  app=c.getApplicationContext();
  web=new WebView(new ContextThemeWrapper(app,android.R.style.Theme_Material_Light_NoActionBar));
- web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
+ web.getSettings().setUseWideViewPort(true);web.getSettings().setLoadWithOverviewMode(false);web.getSettings().setSupportZoom(false);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  CookieManager.getInstance().setAcceptCookie(true);
  web.setWebViewClient(new WebViewClient(){
@@ -106,17 +106,18 @@ public final class BrowserSession {
  static void recoverRenderer(WebView v){
  if(v!=web)return;
  observer.abandon();
- ViewGroup parent=(ViewGroup)v.getParent();String target=restoreUrl;
+ ViewGroup parent=(ViewGroup)v.getParent();String target=restoreUrl!=null?restoreUrl:v.getUrl();if(target==null||!platform.allowsNavigation(Uri.parse(target)))target=HOME;
  boolean active=taskDone!=null;
  if(parent!=null)parent.removeView(v);v.destroy();web=null;
  health="Renderer stopped";DiagnosticLog.add("WARN",health);
  if(new ProfileManager(app).recovery()&&(active||parent!=null||SurfCoreService.running)){
  WebView replacement=get(app);if(parent!=null)parent.addView(replacement,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+ if(!active&&!HOME.equals(target))replacement.loadUrl(target);
  if(active){handler.removeCallbacks(timeout);generation++;result=null;restoring=true;restoreUrl=target==null?HOME:target;handler.postDelayed(timeout,20000);replacement.loadUrl(restoreUrl);return;}
  }
  complete(null);
  }
  static void attach(Context c,android.widget.LinearLayout parent){WebView v=get(c);detach();parent.addView(v,new android.widget.LinearLayout.LayoutParams(-1,0,1));v.onResume();}
  static void detach(){if(web!=null&&web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);}
- static void releaseIfDetached(){if(web!=null&&web.getParent()==null){observer.abandon();complete(null);CookieManager.getInstance().flush();web.destroy();web=null;}}
+ static void releaseIfDetached(){if(web!=null&&web.getParent()==null){observer.abandon();ObservedEvent.reset();DiagnosticLog.clear();WebView old=web;web=null;CookieManager.getInstance().flush();old.destroy();complete(null);}}
 }
