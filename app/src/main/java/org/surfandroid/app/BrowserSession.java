@@ -34,7 +34,7 @@ public final class BrowserSession {
  Uri uri=Uri.parse(url);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return false;
  Context context=c.getApplicationContext();
  return tasks.submit(done->{WebView v=get(context);restoreUrl=v.getUrl();if(restoreUrl==null||!platform.allowsNavigation(Uri.parse(restoreUrl)))restoreUrl=HOME;
- scrollX=v.getScrollX();scrollY=v.getScrollY();taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,scenarioTimeoutMs);v.loadUrl(url);});
+ scrollX=v.getScrollX();scrollY=v.getScrollY();DiagnosticLog.add("CORE","Scenario started");taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,scenarioTimeoutMs);v.loadUrl(url);});
  }
  private static void restore(String value){
  if(taskDone==null||restoring)return;
@@ -46,7 +46,7 @@ public final class BrowserSession {
  if(taskDone==null)return;
  handler.removeCallbacks(timeout);generation++;Runnable done=taskDone;ValueCallback<String> output=callback;
  taskDone=null;callback=null;taskUrl=null;restoreUrl=null;scripts=null;results=null;result=null;restoring=false;executing=false;
- health=value==null?"Task failed or interrupted":"Task complete";
+ health=value==null?"Task failed or interrupted":"Task complete";DiagnosticLog.add("CORE",health);
  try{output.onReceiveValue(value);}finally{done.run();}
  }
  private static boolean sameHost(String url,String expected){
@@ -92,7 +92,7 @@ public final class BrowserSession {
  return null;
  }
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!(taskUrl!=null&&!restoring?sameHost(r.getUrl().toString(),taskUrl):platform.allowsNavigation(r.getUrl()));}
- @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();if(taskDone==null||v!=web)return;
+ @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();DiagnosticLog.add("WEB","Page loaded");if(taskDone==null||v!=web)return;
  if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl())){v.scrollTo(scrollX,scrollY);complete(result);}return;}
  if(!executing&&url.equals(taskUrl)&&url.equals(v.getUrl())){executing=true;runStep(v,generation);}}
  @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(v==web&&taskDone!=null&&request.isForMainFrame()&&request.getUrl().toString().equals(restoring?restoreUrl:taskUrl)){if(restoring)complete(null);else restore(null);}}
@@ -106,7 +106,7 @@ public final class BrowserSession {
  ViewGroup parent=(ViewGroup)v.getParent();String target=restoreUrl;
  boolean active=taskDone!=null;
  if(parent!=null)parent.removeView(v);v.destroy();web=null;
- health="Renderer stopped";
+ health="Renderer stopped";DiagnosticLog.add("WARN",health);
  if(new ProfileManager(app).recovery()&&(active||parent!=null||SurfCoreService.running)){
  WebView replacement=get(app);if(parent!=null)parent.addView(replacement,new android.widget.LinearLayout.LayoutParams(-1,0,1));
  if(active){handler.removeCallbacks(timeout);generation++;result=null;restoring=true;restoreUrl=target==null?HOME:target;handler.postDelayed(timeout,20000);replacement.loadUrl(restoreUrl);return;}
