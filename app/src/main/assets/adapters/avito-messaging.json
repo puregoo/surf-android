@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "adapter_id": "avito",
+  "module": "messaging",
+  "revision": 1,
+  "selectors": [
+    "[data-message-id]",
+    "[data-marker='message']"
+  ],
+  "fields": {
+    "id": [
+      {
+        "attribute": "data-message-id"
+      },
+      {
+        "attribute": "data-id"
+      }
+    ],
+    "direction": [
+      {
+        "attribute": "data-direction"
+      }
+    ],
+    "conversation-id": [
+      {
+        "attribute": "data-conversation-id"
+      }
+    ],
+    "sender-id": [
+      {
+        "attribute": "data-sender-id"
+      }
+    ],
+    "sender-name": [
+      {
+        "attribute": "data-sender-name"
+      }
+    ],
+    "timestamp": [
+      {
+        "attribute": "data-timestamp"
+      }
+    ],
+    "text": [
+      {
+        "selector": "[data-message-text]",
+        "text": true
+      },
+      {
+        "selector": ".message-body",
+        "text": true
+      }
+    ]
+  }
+}
