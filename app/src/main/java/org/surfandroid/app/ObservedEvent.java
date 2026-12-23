@@ -7,8 +7,11 @@ final class ObservedEvent {
  private static final int LIMIT=8192;
  private static final LinkedHashMap<String,String> seen=new LinkedHashMap<>(16,0.75f,true);
  private static boolean overflow;
+ private static String account;
+ static synchronized void scope(String verifiedAccount){if(verifiedAccount==null||!verifiedAccount.equals(account)){reset();DiagnosticLog.clear();}account=verifiedAccount;}
+ static synchronized void documentChanged(){if(account==null)reset();}
  private static final ConversationIndex index=new ConversationIndex();
- static synchronized void reset(){seen.clear();overflow=false;index.clear();}
+ static synchronized void reset(){account=null;seen.clear();overflow=false;index.clear();}
  static String date(String value){try{return OffsetDateTime.parse(value).toInstant().toString();}catch(java.time.DateTimeException e){return null;}}
  static String status(String value){
  switch(value.trim().toLowerCase(Locale.ROOT)){
@@ -69,7 +72,7 @@ final class ObservedEvent {
  for(String field:new String[]{"direction","start","end","duration_seconds","status","client_name","provider_name","total_price","currency","conversation_id","listing_id","sender_name","timestamp"})if(event.has(field))summary+=" "+field+"="+event.optString(field);
  if(event.has("services"))summary+=" services="+event.optJSONArray("services").toString();
  if(event.has("text"))summary+=" text="+event.optString("text");
- DiagnosticLog.add(appointment?"APPT":"MSG",summary);
+ DiagnosticLog.add(appointment?"APPT":"MSG",event.toString());
  }
  }
 }
