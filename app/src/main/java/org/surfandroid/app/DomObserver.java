@@ -38,7 +38,7 @@ final class DomObserver {
  if(!more&&epoch!=AdapterUpdates.epoch()){start(v);return;}
  v.evaluateJavascript(activeScript,raw->{if(token!=generation||web!=v)return;
  try{JSONObject data=new JSONObject(raw);ObservedEvent.applyAccount(data.isNull("account")?null:data.optString("account",null));more=data.optBoolean("more");if(data.has("messages")){DiagnosticLog.add("DOM","Mutation records: "+data.optInt("changes")+" recycled="+data.optInt("recycled")+" more="+more);for(String module:new String[]{"message","appointment","dialog"}){org.json.JSONArray rows=data.optJSONArray(module+"Rows");JSONObject q=data.optJSONObject(module+"Quality");if(rows!=null&&q!=null)DiagnosticLog.add("DOM",module+" batch accepted="+rows.length()+" missing ID="+q.optInt("missingId")+" missing content="+q.optInt("missingContent")+" error="+q.optBoolean("error"));}DiagnosticLog.add("MSG","Candidate nodes: "+data.optInt("messages"));DiagnosticLog.add("APPT","Candidate nodes: "+data.optInt("appointments"));ObservedEvent.logDialogs(data.optJSONArray("dialogRows"));ObservedEvent.logRows(data.optJSONArray("messageRows"),false);ObservedEvent.logRows(data.optJSONArray("appointmentRows"),true);JSONObject dq=data.optJSONObject("dialogQuality");if(dq!=null){dialogFailures=dq.optBoolean("error")?dialogFailures+1:0;if(dialogFailures>=3&&store.rollbackIfCurrent("dialogs",dialogRevision)){start(v);return;}}boolean m=quality(data.optJSONObject("messageQuality"),false),a=quality(data.optJSONObject("appointmentQuality"),true);if(m||a){start(v);return;}}}
- catch(Exception e){DiagnosticLog.add("WARN","Observer unavailable; retrying");}
+ catch(Exception e){ObservedEvent.applyAccount(null);more=false;DiagnosticLog.add("WARN","Observer unavailable; retrying");}
  schedule(token);});
  }
 }
