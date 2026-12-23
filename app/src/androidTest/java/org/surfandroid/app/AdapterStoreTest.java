@@ -19,7 +19,7 @@ public class AdapterStoreTest {
  assertFalse(store.install("messaging",envelope));
  JSONObject bad=new JSONObject(envelope.toString()).put("payload",p.put("revision",baseline+2).toString());
  try{store.install("messaging",bad);fail("Tampered package accepted");}catch(GeneralSecurityException expected){}
- assertFalse(store.rollbackIfCurrent("messaging",baseline));assertTrue(store.rollbackIfCurrent("messaging",baseline+1));assertEquals(baseline,store.load("messaging").getInt("revision"));assertFalse(store.install("messaging",envelope));
+ int dialogRevision=store.load("dialogs").getInt("revision");assertFalse(store.rollbackIfCurrent("dialogs",dialogRevision));assertFalse(store.rollbackIfCurrent("messaging",baseline));assertTrue(store.rollbackIfCurrent("messaging",baseline+1));assertEquals(baseline,store.load("messaging").getInt("revision"));assertFalse(store.install("messaging",envelope));assertEquals(dialogRevision,store.load("dialogs").getInt("revision"));
  }finally{new android.util.AtomicFile(file).delete();}
  }
 }
