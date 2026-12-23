@@ -1,0 +1,23 @@
+name: CI smoke test
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check toolchain
+        run: |
+          java -version
+          gradle --version
+          test -d "$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms"
+          echo 'Surf Android CI smoke test' > ci-result.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-result
+          path: ci-result.txt
+          retention-days: 1
