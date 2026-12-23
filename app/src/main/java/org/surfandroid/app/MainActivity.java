@@ -15,7 +15,7 @@ public class MainActivity extends Activity {
  if(!SurfCoreService.running&&profiles.heartbeat())monitor.probe(BrowserSession.get(MainActivity.this),ok->{BrowserSession.health=ok?"JS OK":"JS timeout/error";status.setText("Passive | "+BrowserSession.health);});
  h.postDelayed(this,profiles.interval()*1000L);
  }};
- @Override public void onCreate(Bundle b){super.onCreate(b);profiles=new ProfileManager(this);root=new LinearLayout(this);root.setOrientation(1);
+ @Override public void onCreate(Bundle b){super.onCreate(b);profiles=new ProfileManager(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
  root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i.consumeSystemWindowInsets();});
  LinearLayout bar=new LinearLayout(this);status=new TextView(this);
  button(bar,"Back",()->{WebView w=BrowserSession.get(this);if(w.canGoBack())w.goBack();});
@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleToggle(i);applyProfile();}
  private void applyProfile(){Intent i=new Intent(this,SurfCoreService.class);if(profiles.active()){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);startForegroundService(i);}else stopService(i);}
  private void settings(){
- LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,12,24,12);
+ LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(24,12,24,12);
  CheckBox a=new CheckBox(this);a.setText("Active background mode");a.setChecked(profiles.active());l.addView(a);
  CheckBox j=new CheckBox(this);j.setText("JavaScript heartbeat");j.setChecked(profiles.heartbeat());l.addView(j);
  CheckBox r=new CheckBox(this);r.setText("Recover crashed renderer");r.setChecked(profiles.recovery());l.addView(r);
