@@ -31,13 +31,13 @@ final class DomObserver {
  if(count>=3&&store.rollbackIfCurrent(module,appointment?appointmentRevision:messageRevision)){DiagnosticLog.add("WARN","Rolled back "+module);return true;}
  return false;
  }
- private void schedule(int token){handler.postDelayed(()->drain(token),2000);}
+ private void schedule(int token){handler.postDelayed(()->drain(token),more?50:2000);}
  private void drain(int token){
  WebView v=web;if(token!=generation||v==null)return;
  AdapterUpdates.check(v.getContext());
  if(!more&&epoch!=AdapterUpdates.epoch()){start(v);return;}
  v.evaluateJavascript(activeScript,raw->{if(token!=generation||web!=v)return;
- try{JSONObject data=new JSONObject(raw);more=data.optBoolean("more");if(data.has("messages")){DiagnosticLog.add("DOM","Mutation records: "+data.optInt("changes"));DiagnosticLog.add("MSG","Candidate nodes: "+data.optInt("messages"));DiagnosticLog.add("APPT","Candidate nodes: "+data.optInt("appointments"));ObservedEvent.logRows(data.optJSONArray("messageRows"),false);ObservedEvent.logRows(data.optJSONArray("appointmentRows"),true);ObservedEvent.logDialogs(data.optJSONArray("dialogRows"));JSONObject dq=data.optJSONObject("dialogQuality");if(dq!=null){dialogFailures=dq.optBoolean("error")?dialogFailures+1:0;if(dialogFailures>=3&&store.rollbackIfCurrent("dialogs",dialogRevision)){start(v);return;}}boolean m=quality(data.optJSONObject("messageQuality"),false),a=quality(data.optJSONObject("appointmentQuality"),true);if(m||a){start(v);return;}}}
+ try{JSONObject data=new JSONObject(raw);more=data.optBoolean("more");if(data.has("messages")){DiagnosticLog.add("DOM","Mutation records: "+data.optInt("changes"));DiagnosticLog.add("MSG","Candidate nodes: "+data.optInt("messages"));DiagnosticLog.add("APPT","Candidate nodes: "+data.optInt("appointments"));ObservedEvent.logDialogs(data.optJSONArray("dialogRows"));ObservedEvent.logRows(data.optJSONArray("messageRows"),false);ObservedEvent.logRows(data.optJSONArray("appointmentRows"),true);JSONObject dq=data.optJSONObject("dialogQuality");if(dq!=null){dialogFailures=dq.optBoolean("error")?dialogFailures+1:0;if(dialogFailures>=3&&store.rollbackIfCurrent("dialogs",dialogRevision)){start(v);return;}}boolean m=quality(data.optJSONObject("messageQuality"),false),a=quality(data.optJSONObject("appointmentQuality"),true);if(m||a){start(v);return;}}}
  catch(Exception e){DiagnosticLog.add("WARN","Observer unavailable; retrying");}
  schedule(token);});
  }
