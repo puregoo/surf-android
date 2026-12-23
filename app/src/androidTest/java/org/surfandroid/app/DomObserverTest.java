@@ -20,7 +20,7 @@ public class DomObserverTest {
  DomObserver.drainScript(),
  "document.body.insertAdjacentHTML('beforeend','<div data-message-id=\"m1\" data-direction=\"incoming\"><span data-message-text>Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\"></div>');true",
  "new Promise(resolve=>setTimeout(()=>resolve(true),100))",
- DomObserver.drainScript(true),
+ DomObserver.drainScript(),
  DomObserver.drainScript()
  ),v->{result[0]=v;done.countDown();}));
  });
