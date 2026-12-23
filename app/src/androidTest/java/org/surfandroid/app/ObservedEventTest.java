@@ -39,4 +39,11 @@ public class ObservedEventTest {
  DiagnosticLog.clear();assertFalse(DiagnosticLog.snapshot().contains("synthetic private text"));
  }finally{ObservedEvent.reset();DiagnosticLog.clear();}
  }
+ @Test public void largeDeduplication()throws Exception{
+ ObservedEvent.reset();try{
+ for(int i=0;i<2000;i++)assertTrue(ObservedEvent.changed(new JSONObject().put("type","message.observed").put("id","bulk"+i)));
+ for(int i=0;i<2000;i++)assertFalse(ObservedEvent.changed(new JSONObject().put("type","message.observed").put("id","bulk"+i)));
+ assertTrue(ObservedEvent.changed(new JSONObject().put("type","message.observed").put("id","bulk0").put("text","edited")));
+ }finally{ObservedEvent.reset();}
+ }
 }
