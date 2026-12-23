@@ -10,6 +10,7 @@ import org.json.JSONObject;
 public class DomObserverTest {
  @Test public void initialAndChangedDom() throws Exception {
  android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
+ String extraction=AdapterRuntime.script(AdapterRuntime.load(ins.getTargetContext(),"messaging"),AdapterRuntime.load(ins.getTargetContext(),"appointments"));
  CountDownLatch done=new CountDownLatch(1);
  String[] result=new String[1];
  try{
@@ -19,11 +20,11 @@ public class DomObserverTest {
  SelectorConfig.validationScript(new String[]{"[",".appointment",".body",".service"}),
  SelectorConfig.validationScript(new String[]{".message",".appointment",".body",".service"}),
  DomObserver.installScript(),
- DomObserver.drainScript(),
- "document.body.insertAdjacentHTML('beforeend','<div data-message-id=\"m1\" data-direction=\"incoming\" data-sender-name=\"Fixture sender\"><span data-message-text>Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\" data-client-name=\"Fixture client\" data-provider-name=\"Fixture provider\" data-total-price=\"1500\" data-currency=\"RUB\" data-conversation-id=\"c1\"><span data-service-name=\"Service A\"></span></div>');true",
+ extraction,
+ "document.body.insertAdjacentHTML('beforeend','<div data-marker=\"message\" data-id=\"m1\" data-direction=\"incoming\" data-sender-name=\"Fixture sender\"><span class=\"message-body\">Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\" data-client-name=\"Fixture client\" data-provider-name=\"Fixture provider\" data-total-price=\"1500\" data-currency=\"RUB\" data-conversation-id=\"c1\"><span data-service-name=\"Service A\"></span></div>');true",
  "new Promise(resolve=>setTimeout(()=>resolve(true),100))",
- DomObserver.drainScript(),
- DomObserver.drainScript()
+ extraction,
+ extraction
  ),v->{result[0]=v;done.countDown();}));
  });
  assertTrue(done.await(60,TimeUnit.SECONDS));assertNotNull(result[0]);
