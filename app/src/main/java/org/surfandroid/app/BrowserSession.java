@@ -4,7 +4,8 @@ import android.net.Uri;
 import android.view.*;
 import android.webkit.*;
 public final class BrowserSession {
- static final String HOME="https://www.avito.ru/";
+ private static final PlatformAdapter platform=new AvitoAdapter();
+ static final String HOME=platform.homeUrl();
  static String health="Waiting for JS check";
  private static WebView web;
  private static Context app;
@@ -16,7 +17,7 @@ public final class BrowserSession {
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  CookieManager.getInstance().setAcceptCookie(true);
  web.setWebViewClient(new WebViewClient(){
- @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String host=u.getHost();return r.isForMainFrame()&&!("https".equals(u.getScheme())&&host!=null&&(host.equals("avito.ru")||host.endsWith(".avito.ru")));}
+ @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!platform.allowsNavigation(r.getUrl());}
  @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();}
  @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){
  ViewGroup parent=(ViewGroup)v.getParent();if(parent!=null)parent.removeView(v);v.destroy();web=null;health="Renderer stopped";
