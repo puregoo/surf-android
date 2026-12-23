@@ -1,12 +1,15 @@
 package org.surfandroid.app;
-import android.test.InstrumentationTestCase;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import static org.junit.Assert.*;
 import android.content.*;
 import android.webkit.WebView;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-public class SurfSmokeTest extends InstrumentationTestCase {
- public void testProfilePersistence() {
+public class SurfSmokeTest {
+ private android.app.Instrumentation getInstrumentation(){return InstrumentationRegistry.getInstrumentation();}
+ @Test public void testProfilePersistence() {
  Context c=getInstrumentation().getTargetContext();
  ProfileManager p=new ProfileManager(c);
  try {p.save(true,true,true,15);p.setWakeLock(true);
@@ -14,7 +17,7 @@ public class SurfSmokeTest extends InstrumentationTestCase {
  assertTrue(q.active());assertTrue(q.wakeLock());assertEquals(15,q.interval());
  } finally {p.save(false,true,true,60);p.setWakeLock(false);}
  }
- public void testLocalWebHeartbeat() throws Exception {
+ @Test public void testLocalWebHeartbeat() throws Exception {
  CountDownLatch done=new CountDownLatch(1);AtomicBoolean ok=new AtomicBoolean();
  WebView[] web=new WebView[1];WebHealthMonitor[] monitor=new WebHealthMonitor[1];
  try {
@@ -22,7 +25,7 @@ public class SurfSmokeTest extends InstrumentationTestCase {
  assertTrue("JS callback timeout",done.await(15,TimeUnit.SECONDS));assertTrue("JS result mismatch",ok.get());
  } finally {getInstrumentation().runOnMainSync(()->{if(monitor[0]!=null)monitor[0].cancel();if(web[0]!=null)web[0].destroy();});}
  }
- public void testForegroundLifecycle() throws Exception {
+ @Test public void testForegroundLifecycle() throws Exception {
  android.app.Instrumentation ins=getInstrumentation();
  Context c=ins.getTargetContext();
  ProfileManager p=new ProfileManager(c);
@@ -30,10 +33,11 @@ public class SurfSmokeTest extends InstrumentationTestCase {
  android.app.Activity activity=null;
  try {
  p.save(true,true,true,15);
+ if(android.os.Build.VERSION.SDK_INT>=33)ins.getUiAutomation().grantRuntimePermission(c.getPackageName(),android.Manifest.permission.POST_NOTIFICATIONS);
  activity=ins.startActivitySync(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
  awaitState(true);
  ins.runOnMainSync(()->{BrowserSession.health="CI waiting";});
- ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_HOME);
+ try(android.os.ParcelFileDescriptor fd=ins.getUiAutomation().executeShellCommand("input keyevent KEYCODE_HOME")){try(java.io.InputStream stream=new android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)){while(stream.read()!=-1){}}}
  Thread.sleep(1000);
  assertTrue("Service stopped after Home",SurfCoreService.running);
  long deadline=android.os.SystemClock.elapsedRealtime()+35000;
@@ -52,7 +56,7 @@ public class SurfSmokeTest extends InstrumentationTestCase {
  while(android.os.SystemClock.elapsedRealtime()<deadline){getInstrumentation().waitForIdleSync();if(SurfCoreService.running==expected)return;Thread.sleep(100);}
  assertEquals("Foreground service state",expected,SurfCoreService.running);
  }
- public void testWakeLockRelease() {
+ @Test public void testWakeLockRelease() {
  PowerPolicyManager p=new PowerPolicyManager(getInstrumentation().getTargetContext());
  try {p.apply(true);assertTrue(p.held());}finally{p.release();}
  assertFalse(p.held());
