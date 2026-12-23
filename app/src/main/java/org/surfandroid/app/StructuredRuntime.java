@@ -13,7 +13,7 @@ final class StructuredRuntime {
  Object v=o;for(String k:path.split("\\.")){if(!(v instanceof JSONObject))return null;v=((JSONObject)v).opt(k);}return v==JSONObject.NULL?null:v;
  }
  private Object first(JSONObject o,String key)throws JSONException{
- JSONArray a=rules.getJSONArray(key);for(int i=0;i<a.length();i++){Object v=at(o,a.getString(i));if(v!=null)return v;}return null;
+ JSONArray a=rules.getJSONArray(key);for(int i=0;i<a.length();i++){Object v=at(o,a.getString(i));if(key.equals("unread")?count(v)!=null:str(v)!=null)return v;}return null;
  }
  private JSONObject root(JSONObject payload,String key)throws JSONException{
  JSONArray roots=rules.getJSONArray("roots");String field=rules.getString(key);
@@ -36,12 +36,12 @@ final class StructuredRuntime {
  String t=str(first(row,"text"));Object chunks=at(row,rules.getString("chunks"));if(t==null&&chunks instanceof JSONArray){StringBuilder b=new StringBuilder();JSONArray a=(JSONArray)chunks;for(int j=0;j<a.length();j++){JSONObject c=a.optJSONObject(j);String s=c==null?null:str(at(c,"text.text"));if(s!=null){if(b.length()>0)b.append(' ');b.append(s);}}if(b.length()>0)t=b.toString();}
  n.put("text",t).put("image_id",str(at(row,rules.getString("image"))));
  }else if(kind.equals("dialogs")){
- String id=str(first(row,"channel"));if(!channel(id)||!ids.add(id)){rejected++;continue;}n.put("id",id).put("conversation_id",id).put("type","dialog.observed").put("unread_count",count(first(row,"unread")));
+ String id=null;JSONArray paths=rules.getJSONArray("channel");for(int j=0;j<paths.length();j++){String candidate=str(at(row,paths.getString(j)));if(channel(candidate)){id=candidate;break;}}if(!channel(id)||!ids.add(id)){rejected++;continue;}n.put("id",id).put("conversation_id",id).put("type","dialog.observed").put("unread_count",count(first(row,"unread")));
  }else{if(!"TOTAL".equals(row.optString("counterType"))||count(row.opt("count"))==null){rejected++;continue;}n.put("unread_count",count(row.opt("count")));}
  out.put(n);
  }
  Object more=r.opt(rules.getString("more"));if(!(more instanceof Boolean))more=payload.opt(rules.getString("more"));
- String cursor=str(first(r,"cursor"));if(cursor==null)cursor=str(first(payload,"cursor"));
+ String cursor=str(r.opt("nextCursor"));if(cursor==null)cursor=str(first(r,"cursor"));if(cursor==null)cursor=str(first(payload,"cursor"));
  return new JSONObject().put("rows",out).put("rejected",rejected).put("has_more",more instanceof Boolean?more:JSONObject.NULL).put("cursor",cursor==null?JSONObject.NULL:cursor);
  }
 }
