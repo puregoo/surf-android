@@ -13,7 +13,7 @@ public class MainActivity extends Activity {
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
  status.setText((SurfCoreService.running?"Active":"Passive")+" | "+BrowserSession.health);
- if(!SurfCoreService.running&&profiles.heartbeat())monitor.probe(BrowserSession.get(MainActivity.this),ok->{BrowserSession.health=ok?"JS OK":"JS timeout/error";status.setText("Passive | "+BrowserSession.health);});
+ if(!SurfCoreService.running&&profiles.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(MainActivity.this),ok->{BrowserSession.health=ok?"JS OK":"JS timeout/error";status.setText("Passive | "+BrowserSession.health);});
  h.postDelayed(this,profiles.interval()*1000L);
  }};
  @Override public void onCreate(Bundle b){super.onCreate(b);profiles=new ProfileManager(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
  button(bar,"Info",()->diagnostics());
  root.addView(bar);root.addView(status);setContentView(root);handleToggle(getIntent());
  }
- private void button(LinearLayout bar,String label,Runnable action){Button b=new Button(this);b.setText(label);b.setOnClickListener(v->action.run());bar.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
+ private void button(LinearLayout bar,String label,Runnable action){Button b=new Button(this);b.setText(label);b.setOnClickListener(v->{if(!BrowserSession.busy())action.run();});bar.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
  private void handleToggle(Intent i){if("org.surfandroid.TOGGLE".equals(i.getAction())){i.setAction(null);profiles.save(!profiles.active(),profiles.heartbeat(),profiles.recovery(),profiles.interval());}}
  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleToggle(i);applyProfile();}
  private void applyProfile(){Intent i=new Intent(this,SurfCoreService.class);if(profiles.active()){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);startForegroundService(i);}else stopService(i);}
@@ -43,5 +43,5 @@ public class MainActivity extends Activity {
  @Override protected void onResume(){super.onResume();BrowserSession.attach(this,root);applyProfile();h.removeCallbacks(tick);h.post(tick);}
  @Override protected void onPause(){h.removeCallbacks(tick);monitor.cancel();CookieManager.getInstance().flush();super.onPause();}
  @Override protected void onStop(){BrowserSession.detach();if(!profiles.active()&&!SurfCoreService.running)BrowserSession.releaseIfDetached();super.onStop();}
- @Override public void onBackPressed(){WebView w=BrowserSession.get(this);if(w.canGoBack())w.goBack();else super.onBackPressed();}
+ @Override public void onBackPressed(){if(BrowserSession.busy())return;WebView w=BrowserSession.get(this);if(w.canGoBack())w.goBack();else super.onBackPressed();}
 }
