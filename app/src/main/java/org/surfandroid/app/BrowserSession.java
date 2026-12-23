@@ -57,6 +57,8 @@ public final class BrowserSession {
  String js=scripts.get(step++);
  v.evaluateJavascript(js,value->{if(token!=generation||restoring)return;if(value==null){restore(null);return;}results.put(value);handler.post(()->runStep(v,token));});
  }
+ // Deterministic in-process fixture for instrumentation; never set by remote input.
+ static volatile boolean localFixture;
  private static Context app;
  static WebView get(Context c){
  if(web!=null)return web;
@@ -66,6 +68,10 @@ public final class BrowserSession {
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  CookieManager.getInstance().setAcceptCookie(true);
  web.setWebViewClient(new WebViewClient(){
+ @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){
+ if(localFixture&&request.isForMainFrame())return new WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream("<html><body><div id='value'>0</div></body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+ return null;
+ }
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!(taskUrl!=null&&!restoring?sameHost(r.getUrl().toString(),taskUrl):platform.allowsNavigation(r.getUrl()));}
  @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();if(taskDone==null||v!=web)return;
  if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl()))complete(result);return;}
