@@ -10,7 +10,7 @@ import org.json.JSONObject;
 public class DomObserverTest {
  @Test public void initialAndChangedDom() throws Exception {
  android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
- String extraction=AdapterRuntime.script(AdapterRuntime.load(ins.getTargetContext(),"messaging"),AdapterRuntime.load(ins.getTargetContext(),"appointments"));
+ String extraction=AdapterRuntime.script(AdapterRuntime.load(ins.getTargetContext(),"messaging"),AdapterRuntime.load(ins.getTargetContext(),"appointments"),AdapterRuntime.load(ins.getTargetContext(),"dialogs"));
  CountDownLatch done=new CountDownLatch(1);
  String[] result=new String[1];
  try{
@@ -21,7 +21,7 @@ public class DomObserverTest {
  SelectorConfig.validationScript(new String[]{".message",".appointment",".body",".service"}),
  DomObserver.installScript(),
  extraction,
- "document.body.insertAdjacentHTML('beforeend','<div data-marker=\"message\" data-id=\"m1\" data-direction=\"incoming\" data-sender-name=\"Fixture sender\"><span class=\"message-body\">Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\" data-client-name=\"Fixture client\" data-provider-name=\"Fixture provider\" data-total-price=\"1500\" data-currency=\"RUB\" data-conversation-id=\"c1\"><span data-service-name=\"Service A\"></span></div>');true",
+ "document.body.insertAdjacentHTML('beforeend','<div data-dialog-row data-conversation-id=\"c1\" data-listing-id=\"l1\" data-unread-count=\"3\"></div><div data-marker=\"message\" data-id=\"m1\" data-direction=\"incoming\" data-sender-name=\"Fixture sender\"><span class=\"message-body\">Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\" data-client-name=\"Fixture client\" data-provider-name=\"Fixture provider\" data-total-price=\"1500\" data-currency=\"RUB\" data-conversation-id=\"c1\"><span data-service-name=\"Service A\"></span></div>');true",
  "new Promise(resolve=>setTimeout(()=>resolve(true),100))",
  extraction,
  extraction,
@@ -34,7 +34,7 @@ public class DomObserverTest {
  JSONObject initial=new JSONObject(steps.getString(3));
  assertEquals(0,initial.getInt("messages"));
  JSONObject changed=new JSONObject(steps.getString(6));
- assertEquals(1,changed.getInt("messages"));assertEquals(1,changed.getInt("appointments"));assertTrue(changed.getInt("changes")>0);
+ JSONObject dialog=ObservedEvent.normalizeDialog(changed.getJSONArray("dialogRows").getJSONObject(0));assertEquals("l1",dialog.getString("listing_id"));assertEquals(3,dialog.getInt("unread_count"));assertEquals("c1",dialog.getString("conversation_id"));assertEquals(1,changed.getInt("messages"));assertEquals(1,changed.getInt("appointments"));assertTrue(changed.getInt("changes")>0);
  JSONObject msg=ObservedEvent.normalize(changed.getJSONArray("messageRows").getJSONObject(0),false);
  assertEquals("message.observed",msg.getString("type"));assertEquals("incoming",msg.getString("direction"));assertEquals("Fixture message",msg.getString("text"));assertEquals("Fixture sender",msg.getString("sender_name"));
  JSONObject appt=ObservedEvent.normalize(changed.getJSONArray("appointmentRows").getJSONObject(0),true);
