@@ -1,0 +1,37 @@
+name: Publish signed adapters
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: adapter-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package signed dictionaries
+        env:
+          ADAPTER_SIGNING_KEY: ${{ secrets.ADAPTER_SIGNING_KEY }}
+        run: |
+          set -eu
+          umask 077
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          test -n "$ADAPTER_SIGNING_KEY"
+          printf '%s\n' "$ADAPTER_SIGNING_KEY" > "$key"
+          openssl pkey -in "$key" -pubout -outform DER -out "$RUNNER_TEMP/adapter-public.der"
+          cmp "$RUNNER_TEMP/adapter-public.der" app/src/main/assets/adapters/public-key.der
+          python3 scripts/package_adapters.py --key "$key" --output site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy
