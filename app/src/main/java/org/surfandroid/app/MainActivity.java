@@ -8,7 +8,10 @@ public class MainActivity extends Activity {
  private ProfileManager profiles;
  private final ResourceProfiler profiler=new ResourceProfiler();
  private LinearLayout root;
- private TextView status;
+ private TextView status,logText;
+ private LinearLayout logPanel;
+ private long logRevision=-1;
+ private final Runnable logTick=new Runnable(){public void run(){if(logPanel.getVisibility()!=android.view.View.VISIBLE)return;long rev=DiagnosticLog.revision();if(rev!=logRevision){logText.setText(DiagnosticLog.snapshot());logRevision=rev;}h.postDelayed(this,500);}};
  private final Handler h=new Handler(Looper.getMainLooper());
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
@@ -24,7 +27,8 @@ public class MainActivity extends Activity {
  button(bar,"Reload",()->BrowserSession.get(this).reload());
  button(bar,"Settings",()->settings());
  button(bar,"Info",()->diagnostics());
- root.addView(bar);root.addView(status);setContentView(root);handleToggle(getIntent());
+ Button logs=new Button(this);logs.setText("Logs");logs.setOnClickListener(v->{boolean show=logPanel.getVisibility()!=android.view.View.VISIBLE;logPanel.setVisibility(show?android.view.View.VISIBLE:android.view.View.GONE);h.removeCallbacks(logTick);if(show)h.post(logTick);});
+ root.addView(bar);root.addView(status);root.addView(logs);logPanel=new LinearLayout(this);logPanel.setOrientation(LinearLayout.VERTICAL);LinearLayout actions=new LinearLayout(this);button(actions,"Copy",()->getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Surf diagnostics",DiagnosticLog.snapshot())));button(actions,"Clear",DiagnosticLog::clear);logPanel.addView(actions);ScrollView scroll=new ScrollView(this);logText=new TextView(this);logText.setTextIsSelectable(true);logText.setTypeface(android.graphics.Typeface.MONOSPACE);scroll.addView(logText);logPanel.addView(scroll,new LinearLayout.LayoutParams(-1,(int)(180*getResources().getDisplayMetrics().density)));root.addView(logPanel);logPanel.setVisibility(android.view.View.GONE);setContentView(root);handleToggle(getIntent());
  }
  private void button(LinearLayout bar,String label,Runnable action){Button b=new Button(this);b.setText(label);b.setOnClickListener(v->{if(!BrowserSession.busy())action.run();});bar.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
  private void handleToggle(Intent i){if("org.surfandroid.TOGGLE".equals(i.getAction())){i.setAction(null);profiles.save(!profiles.active(),profiles.heartbeat(),profiles.recovery(),profiles.interval());}}
@@ -40,8 +44,8 @@ public class MainActivity extends Activity {
  Button battery=new Button(this);battery.setText(getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())?"Battery optimization: exempt":"Battery optimization: enabled");battery.setOnClickListener(v->{try{startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(ActivityNotFoundException e){Toast.makeText(this,"Battery settings unavailable",Toast.LENGTH_SHORT).show();}});l.addView(battery);
  Spinner s=new Spinner(this);s.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"15 seconds","60 seconds","300 seconds"}));s.setSelection(profiles.interval()==15?0:profiles.interval()==300?2:1);l.addView(s);
  new AlertDialog.Builder(this).setTitle("Surf settings").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{profiles.setWakeLock(wake.isChecked());profiles.save(a.isChecked(),j.isChecked(),r.isChecked(),new int[]{15,60,300}[s.getSelectedItemPosition()]);applyProfile();}).show();}
- @Override protected void onResume(){super.onResume();BrowserSession.attach(this,root);applyProfile();h.removeCallbacks(tick);h.post(tick);}
- @Override protected void onPause(){h.removeCallbacks(tick);monitor.cancel();CookieManager.getInstance().flush();super.onPause();}
+ @Override protected void onResume(){super.onResume();BrowserSession.attach(this,root);applyProfile();h.removeCallbacks(tick);h.post(tick);if(logPanel.getVisibility()==android.view.View.VISIBLE)h.post(logTick);}
+ @Override protected void onPause(){h.removeCallbacks(tick);h.removeCallbacks(logTick);monitor.cancel();CookieManager.getInstance().flush();super.onPause();}
  @Override protected void onStop(){BrowserSession.detach();if(!profiles.active()&&!SurfCoreService.running)BrowserSession.releaseIfDetached();super.onStop();}
  @Override public void onBackPressed(){if(BrowserSession.busy())return;WebView w=BrowserSession.get(this);if(w.canGoBack())w.goBack();else super.onBackPressed();}
 }
