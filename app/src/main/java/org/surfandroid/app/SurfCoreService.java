@@ -12,8 +12,8 @@ public final class SurfCoreService extends Service {
  private final Runnable tick=new Runnable(){public void run(){
  if(!running)return;
  ProfileManager p=new ProfileManager(SurfCoreService.this);
- power.apply(p.wakeLock()&&p.heartbeat());
- if(p.heartbeat())monitor.probe(BrowserSession.get(SurfCoreService.this),ok->{power.release();BrowserSession.health=ok?"JS OK":"JS timeout/error";notifyState();});
+ power.apply(p.wakeLock()&&p.heartbeat()&&!BrowserSession.busy());
+ if(p.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(SurfCoreService.this),ok->{power.release();BrowserSession.health=ok?"JS OK":"JS timeout/error";notifyState();});
  h.postDelayed(this,p.interval()*1000L);
  }};
  @Override public void onCreate(){super.onCreate();power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
