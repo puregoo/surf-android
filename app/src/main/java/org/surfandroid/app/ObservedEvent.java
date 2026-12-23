@@ -66,14 +66,10 @@ final class ObservedEvent {
  }
  static synchronized void logRows(JSONArray rows,boolean appointment) throws JSONException {
  if(rows==null)return;
- for(int i=0;i<Math.min(100,rows.length());i++){
+ for(int i=0;i<rows.length();i++){
  JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject event=normalize(row,appointment);if(event==null)continue;
  
  if(authenticated())index.observe(event);if(!changed(event))continue;
- String summary=event.optString("type")+" fields="+event.length();
- for(String field:new String[]{"direction","start","end","duration_seconds","status","client_name","provider_name","total_price","currency","conversation_id","listing_id","sender_name","timestamp"})if(event.has(field))summary+=" "+field+"="+event.optString(field);
- if(event.has("services"))summary+=" services="+event.optJSONArray("services").toString();
- if(event.has("text"))summary+=" text="+event.optString("text");
  DiagnosticLog.add(appointment?"APPT":"MSG",event.toString());
  }
  }
