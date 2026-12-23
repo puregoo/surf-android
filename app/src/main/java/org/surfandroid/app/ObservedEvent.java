@@ -46,6 +46,17 @@ final class ObservedEvent {
  if(seen.size()>LIMIT){seen.remove(seen.keySet().iterator().next());if(!overflow){overflow=true;DiagnosticLog.add("WARN","Deduplication capacity exceeded; repeats possible");}}
  return true;
  }
+ static JSONObject normalizeDialog(JSONObject row)throws JSONException{
+ String id=row.optString("id","").trim();if(id.isEmpty())return null;
+ JSONObject out=new JSONObject().put("platform","avito").put("type","dialog.observed").put("id",id).put("conversation_id",id);
+ for(String f:new String[]{"listing-id","listing-title","participant-name","last-message"})if(row.has(f))out.put(f.replace('-','_'),row.optString(f));
+ String timestamp=date(row.optString("timestamp",""));if(timestamp!=null)out.put("timestamp",timestamp);
+ try{int unread=Integer.parseInt(row.optString("unread-count",""));if(unread>=0)out.put("unread_count",unread);}catch(NumberFormatException ignored){}
+ return out;
+ }
+ static synchronized void logDialogs(JSONArray rows)throws JSONException{
+ if(rows==null)return;for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject event=normalizeDialog(row);if(event!=null&&changed(event))DiagnosticLog.add("MSG",event.toString());}
+ }
  static synchronized void logRows(JSONArray rows,boolean appointment) throws JSONException {
  if(rows==null)return;
  for(int i=0;i<Math.min(100,rows.length());i++){
