@@ -25,10 +25,10 @@ final class AdapterRuntime {
  byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>65536)throw new IOException("Package too large");}return parse(out.toString("UTF-8"),module);}
  }
  static String script(JSONObject messages,JSONObject appointments){
- return "(()=>{const s=window.__surfDomObserver;if(!s)return null;if(!s.dirty)return {changes:0};"+
+ return "(()=>{const s=window.__surfDomObserver;if(!s)return null;if(!s.dirty&&!s.batch)return {changes:0};"+
  "const nodes=(root,selectors)=>{const set=new Set();for(const q of selectors){try{for(const e of root.querySelectorAll(q))set.add(e)}catch(e){}}return Array.from(set)};"+
  "const fields=(e,rules)=>{const o=Object.create(null);for(const [key,choices] of Object.entries(rules)){for(const r of choices){let n=e;try{if(r.selector)n=e.querySelector(r.selector)}catch(err){continue}if(!n)continue;const v=r.attribute?n.getAttribute(r.attribute):n.textContent;if(v!==null&&v.trim()!==''){o[key]=v;break}}}return o};"+
- "const read=(p)=>{const all=nodes(document,p.selectors),rows=[];for(const e of all){const o=fields(e,p.fields);if(!o.id)continue;if(p.services)o.services=nodes(e,p.services.selectors).slice(0,100).map(n=>fields(n,p.services.fields));if(p.status_mapping&&o.status){const k=o.status.trim().toLowerCase();if(Object.prototype.hasOwnProperty.call(p.status_mapping,k))o.status=p.status_mapping[k]}rows.push(o);if(rows.length>=100)break}return {count:all.length,rows}};"+
- "const m=read("+messages.toString()+"),a=read("+appointments.toString()+");const changes=s.changes;s.dirty=false;s.changes=0;return {changes,messages:m.count,appointments:a.count,messageRows:m.rows,appointmentRows:a.rows}})()";
+ "const read=(p,all,offset)=>{const rows=[];for(const e of all.slice(offset,offset+100)){const o=fields(e,p.fields);if(!o.id)continue;if(p.services)o.services=nodes(e,p.services.selectors).map(n=>fields(n,p.services.fields));if(p.status_mapping&&o.status){const k=o.status.trim().toLowerCase();if(Object.prototype.hasOwnProperty.call(p.status_mapping,k))o.status=p.status_mapping[k]}rows.push(o);}return {count:all.length,rows}};"+
+ "const mp="+messages.toString()+",ap="+appointments.toString()+";if(!s.batch){s.batch={m:nodes(document,mp.selectors),a:nodes(document,ap.selectors),offset:0};s.dirty=false;}const b=s.batch,m=read(mp,b.m,b.offset),a=read(ap,b.a,b.offset);b.offset+=100;const more=b.offset<Math.max(b.m.length,b.a.length);if(!more)s.batch=null;const changes=s.changes;s.changes=0;return {changes,more,messages:m.count,appointments:a.count,messageRows:m.rows,appointmentRows:a.rows}})()";
  }
 }
