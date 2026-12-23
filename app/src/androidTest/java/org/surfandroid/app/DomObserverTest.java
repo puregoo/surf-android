@@ -16,6 +16,8 @@ public class DomObserverTest {
  ins.runOnMainSync(()->{
  BrowserSession.localFixture=true;
  assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/dom",Arrays.asList(
+ SelectorConfig.validationScript(new String[]{"[",".appointment",".body",".service"}),
+ SelectorConfig.validationScript(new String[]{".message",".appointment",".body",".service"}),
  DomObserver.installScript(),
  DomObserver.drainScript(),
  "document.body.insertAdjacentHTML('beforeend','<div data-message-id=\"m1\" data-direction=\"incoming\" data-sender-name=\"Fixture sender\"><span data-message-text>Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\" data-client-name=\"Fixture client\" data-provider-name=\"Fixture provider\" data-total-price=\"1500\" data-currency=\"RUB\" data-conversation-id=\"c1\"><span data-service-name=\"Service A\"></span></div>');true",
@@ -25,16 +27,16 @@ public class DomObserverTest {
  ),v->{result[0]=v;done.countDown();}));
  });
  assertTrue(done.await(60,TimeUnit.SECONDS));assertNotNull(result[0]);
- JSONArray steps=new JSONArray(result[0]);
- JSONObject initial=new JSONObject(steps.getString(1));
+ JSONArray steps=new JSONArray(result[0]);assertEquals("false",steps.getString(0));assertEquals("true",steps.getString(1));
+ JSONObject initial=new JSONObject(steps.getString(3));
  assertEquals(0,initial.getInt("messages"));
- JSONObject changed=new JSONObject(steps.getString(4));
+ JSONObject changed=new JSONObject(steps.getString(6));
  assertEquals(1,changed.getInt("messages"));assertEquals(1,changed.getInt("appointments"));assertTrue(changed.getInt("changes")>0);
  JSONObject msg=ObservedEvent.normalize(changed.getJSONArray("messageRows").getJSONObject(0),false);
  assertEquals("message.observed",msg.getString("type"));assertEquals("incoming",msg.getString("direction"));assertEquals("Fixture message",msg.getString("text"));assertEquals("Fixture sender",msg.getString("sender_name"));
  JSONObject appt=ObservedEvent.normalize(changed.getJSONArray("appointmentRows").getJSONObject(0),true);
  assertEquals("appointment.observed",appt.getString("type"));assertEquals("confirmed",appt.getString("status"));assertFalse(appt.has("start"));assertEquals("Fixture client",appt.getString("client_name"));assertEquals("Fixture provider",appt.getString("provider_name"));assertEquals("1500",appt.getString("total_price"));assertEquals("c1",appt.getString("conversation_id"));assertEquals("Service A",appt.getJSONArray("services").getJSONObject(0).getString("name"));
- assertFalse(new JSONObject(steps.getString(5)).has("messages"));
+ assertFalse(new JSONObject(steps.getString(7)).has("messages"));
  }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
  }
 }
