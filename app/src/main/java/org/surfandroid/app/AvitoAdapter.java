@@ -5,6 +5,6 @@ final class AvitoAdapter implements PlatformAdapter {
  public String homeUrl(){return "https://www.avito.ru/";}
  public boolean allowsNavigation(Uri uri){
  String host=uri.getHost();
- return "https".equals(uri.getScheme())&&host!=null&&(host.equals("avito.ru")||host.endsWith(".avito.ru"));
+ return "https".equals(uri.getScheme())&&host!=null&&uri.getUserInfo()==null&&(uri.getPort()==-1||uri.getPort()==443)&&(host.equals("avito.ru")||host.endsWith(".avito.ru"));
  }
 }
