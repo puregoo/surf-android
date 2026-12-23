@@ -8,6 +8,8 @@ import java.security.spec.X509EncodedKeySpec;
 final class AdapterUpdates {
  private static final String BASE="https://puregoo.github.io/surf-android/adapters/";
  private static boolean running;
+ private static volatile long epoch;
+ static long epoch(){return epoch;}
  private static long last;
  private static boolean keyLoaded;
  private static PublicKey cachedKey;
@@ -28,7 +30,7 @@ final class AdapterUpdates {
  JSONObject envelope=new JSONObject(download(name,131072));
  JSONObject payload=AdapterRuntime.parse(envelope.getString("payload"),module);
  if(payload.getInt("revision")!=entry.getInt("revision"))throw new IOException("Revision mismatch");
- if(store.install(module,envelope))DiagnosticLog.add("CORE","Adapter updated: "+module+"; active on next page load");
+ if(store.install(module,envelope)){epoch++;DiagnosticLog.add("CORE","Adapter updated: "+module); }
  }catch(Exception e){DiagnosticLog.add("WARN","Adapter update rejected: "+module);}}
  }catch(Exception e){DiagnosticLog.add("WARN","Adapter update unavailable");}finally{synchronized(AdapterUpdates.class){running=false;}}},"surf-adapter-update").start();
  }
