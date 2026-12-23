@@ -81,4 +81,28 @@ public class DomObserverTest {
  JSONArray rows=new JSONObject(steps.getString(6)).getJSONArray("messageRows");assertEquals("replacement",rows.getJSONObject(0).getString("id"));
  }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
  }
+ @Test public void accountChangesOnSameDocument()throws Exception{
+ android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
+ android.content.Context c=ins.getTargetContext();
+ String extraction=AdapterRuntime.script(AdapterRuntime.load(c,"messaging"),AdapterRuntime.load(c,"appointments"),AdapterRuntime.load(c,"dialogs"),AdapterRuntime.load(c,"account"));
+ CountDownLatch done=new CountDownLatch(1);String[] result=new String[1];
+ try{
+ ins.runOnMainSync(()->{BrowserSession.localFixture=true;assertTrue(BrowserSession.executeScenario(c,"https://fixture.invalid/account",Arrays.asList(
+ DomObserver.installScript(),
+ "document.body.innerHTML='<div id=account data-surf-account-state=authenticated data-account-id=A></div>';true",
+ extraction,
+ "document.getElementById('account').setAttribute('data-account-id','B');true",
+ extraction,
+ "document.body.insertAdjacentHTML('beforeend','<div data-surf-account-state=authenticated data-account-id=C></div>');true",
+ extraction,
+ "document.body.innerHTML='';true",
+ extraction
+ ),v->{result[0]=v;done.countDown();}));});
+ assertTrue(done.await(60,TimeUnit.SECONDS));assertNotNull(result[0]);JSONArray steps=new JSONArray(result[0]);
+ assertEquals("A",new JSONObject(steps.getString(2)).getString("account"));
+ assertEquals("B",new JSONObject(steps.getString(4)).getString("account"));
+ assertTrue(new JSONObject(steps.getString(6)).isNull("account"));
+ assertTrue(new JSONObject(steps.getString(8)).isNull("account"));
+ }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
+ }
 }
