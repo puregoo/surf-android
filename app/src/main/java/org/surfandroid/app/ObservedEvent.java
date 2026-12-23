@@ -6,9 +6,6 @@ import java.util.*;
 final class ObservedEvent {
  private static final int LIMIT=512;
  private static final LinkedHashMap<String,String> seen=new LinkedHashMap<>(16,0.75f,true);
- private static boolean showText;
- static synchronized void setShowText(boolean enabled){if(showText!=enabled){showText=enabled;seen.clear();DiagnosticLog.clear();}}
- static synchronized boolean showText(){return showText;}
  static synchronized void reset(){seen.clear();}
  static String date(String value){try{return OffsetDateTime.parse(value).toInstant().toString();}catch(java.time.DateTimeException e){return null;}}
  static String status(String value){
@@ -54,8 +51,8 @@ final class ObservedEvent {
  if(!changed(event))continue;
  String summary=event.optString("type")+" fields="+event.length();
  for(String field:new String[]{"direction","start","end","duration_seconds","status"})if(event.has(field))summary+=" "+field+"="+event.optString(field);
- if(event.has("services"))summary+=" services="+event.optJSONArray("services").length();
- if(showText&&event.has("text"))summary+=" text="+event.optString("text");
+ if(event.has("services"))summary+=" services="+event.optJSONArray("services").toString();
+ if(event.has("text"))summary+=" text="+event.optString("text");
  DiagnosticLog.add(appointment?"APPT":"MSG",summary);
  }
  }
