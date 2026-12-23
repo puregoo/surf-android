@@ -28,3 +28,6 @@ Optional FCM for server-originated events, not a substitute for platform acquisi
 
 ## 0.9.0 Optimization
 Physical device stress tests, RAM, CPU, battery, long-running recovery.
+
+## Adapter definitions (cross-cutting)
+Separate site-specific rules from APK in versioned declarative JSON packages. Local fixture and generic runtime first; authenticated signed server distribution, cached last-known-good and rollback during server integration. No end-user selector editing. See ADAPTER_DEFINITIONS.md.
