@@ -32,7 +32,7 @@ jobs:
             "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
           fi
       - name: Build and lint
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+        run: gradle -Pandroid.useAndroidX=true --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
       - name: Upload lint report
         if: always()
         uses: actions/upload-artifact@v5
