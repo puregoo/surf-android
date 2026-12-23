@@ -23,6 +23,8 @@ final class ObservedEvent {
  String id=row.optString("id","").trim();
  if(id.isEmpty())return null;
  out.put("platform","avito");out.put("type",appointment?"appointment.observed":"message.observed");out.put("id",id);
+ for(String field:appointment?new String[]{"client-id","client-name","provider-id","provider-name","total-price","currency","conversation-id"}:new String[]{"sender-id","sender-name"}){String value=row.optString(field,"").trim();if(!value.isEmpty())out.put(field.replace('-','_'),value);}
+ if(!appointment){String timestamp=date(row.optString("timestamp",""));if(timestamp!=null)out.put("timestamp",timestamp);}
  if(appointment){
  String start=date(row.optString("start","")),end=date(row.optString("end",""));
  if(start!=null)out.put("start",start);if(end!=null)out.put("end",end);
@@ -50,7 +52,7 @@ final class ObservedEvent {
  
  if(!changed(event))continue;
  String summary=event.optString("type")+" fields="+event.length();
- for(String field:new String[]{"direction","start","end","duration_seconds","status"})if(event.has(field))summary+=" "+field+"="+event.optString(field);
+ for(String field:new String[]{"direction","start","end","duration_seconds","status","client_name","provider_name","total_price","currency","conversation_id","sender_name","timestamp"})if(event.has(field))summary+=" "+field+"="+event.optString(field);
  if(event.has("services"))summary+=" services="+event.optJSONArray("services").toString();
  if(event.has("text"))summary+=" text="+event.optString("text");
  DiagnosticLog.add(appointment?"APPT":"MSG",summary);
