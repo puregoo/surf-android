@@ -9,23 +9,36 @@ final class DomObserver {
  private int generation;
  private String activeScript;
  private AdapterStore store;
- private int messageRevision,appointmentRevision,failures;
+ private int messageRevision,appointmentRevision,messageFailures,appointmentFailures;
+ private long epoch;
+ private boolean more;
  private static final String KEY="__surfDomObserver";
  static String installScript(){
  return "(()=>{if(window."+KEY+")return true;const s={dirty:true,changes:0};"+
  "s.observer=new MutationObserver(records=>{s.dirty=true;s.changes=Math.min(100000,s.changes+records.length)});"+
  "s.observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true});window."+KEY+"=s;return true})()";
  }
- void start(WebView v){stop();try{store=new AdapterStore(v.getContext(),AdapterUpdates.trustedKey(v.getContext()));JSONObject m=store.load("messaging"),a=store.load("appointments");messageRevision=m.getInt("revision");appointmentRevision=a.getInt("revision");failures=0;activeScript=AdapterRuntime.script(m,a);DiagnosticLog.add("CORE","Adapters: messaging r"+messageRevision+", appointments r"+appointmentRevision);AdapterUpdates.check(v.getContext());}catch(Exception e){DiagnosticLog.add("WARN","Invalid adapter package");return;}web=v;int token=generation;v.evaluateJavascript(installScript(),raw->{if(token!=generation)return;if("true".equals(raw)){DiagnosticLog.add("DOM","Observer installed");schedule(token);}else DiagnosticLog.add("WARN","Observer installation failed");});}
+ void start(WebView v){stop();try{store=new AdapterStore(v.getContext(),AdapterUpdates.trustedKey(v.getContext()));JSONObject m=store.load("messaging"),a=store.load("appointments");messageRevision=m.getInt("revision");appointmentRevision=a.getInt("revision");messageFailures=appointmentFailures=0;more=false;epoch=AdapterUpdates.epoch();activeScript=AdapterRuntime.script(m,a);DiagnosticLog.add("CORE","Adapters: messaging r"+messageRevision+", appointments r"+appointmentRevision);AdapterUpdates.check(v.getContext());}catch(Exception e){DiagnosticLog.add("WARN","Invalid adapter package");return;}web=v;int token=generation;v.evaluateJavascript(installScript(),raw->{if(token!=generation)return;if("true".equals(raw)){DiagnosticLog.add("DOM","Observer installed");schedule(token);}else DiagnosticLog.add("WARN","Observer installation failed");});}
  void stop(){generation++;handler.removeCallbacksAndMessages(null);WebView old=web;web=null;if(old!=null)old.evaluateJavascript("(()=>{const s=window."+KEY+";if(s){s.observer.disconnect();delete window."+KEY+"}})()",null);}
  void abandon(){ObservedEvent.reset();generation++;handler.removeCallbacksAndMessages(null);web=null;}
+ private boolean quality(JSONObject q,boolean appointment)throws Exception{
+ if(q==null)return false;
+ String module=appointment?"appointments":"messaging";
+ int missing=q.optInt("missingId"),content=q.optInt("missingContent");
+ if(missing>0||content>0)DiagnosticLog.add("DOM",module+" missing ID="+missing+" missing content="+content);
+ int count=q.optBoolean("error")?(appointment?appointmentFailures:messageFailures)+1:0;
+ if(appointment)appointmentFailures=count;else messageFailures=count;
+ if(count>=3&&store.rollbackIfCurrent(module,appointment?appointmentRevision:messageRevision)){DiagnosticLog.add("WARN","Rolled back "+module);return true;}
+ return false;
+ }
  private void schedule(int token){handler.postDelayed(()->drain(token),2000);}
  private void drain(int token){
  WebView v=web;if(token!=generation||v==null)return;
  AdapterUpdates.check(v.getContext());
+ if(!more&&epoch!=AdapterUpdates.epoch()){start(v);return;}
  v.evaluateJavascript(activeScript,raw->{if(token!=generation||web!=v)return;
- try{JSONObject data=new JSONObject(raw);if(data.has("messages")){DiagnosticLog.add("DOM","Mutation records: "+data.optInt("changes"));DiagnosticLog.add("MSG","Candidate nodes: "+data.optInt("messages"));DiagnosticLog.add("APPT","Candidate nodes: "+data.optInt("appointments"));ObservedEvent.logRows(data.optJSONArray("messageRows"),false);ObservedEvent.logRows(data.optJSONArray("appointmentRows"),true);}}
- catch(Exception e){DiagnosticLog.add("WARN","Observer unavailable");if(++failures>=3){try{boolean reverted=store.rollbackIfCurrent("messaging",messageRevision)|store.rollbackIfCurrent("appointments",appointmentRevision);if(reverted){DiagnosticLog.add("WARN","Adapter rollback after runtime failures");start(v);return;}}catch(Exception ignored){}failures=0;}schedule(token);return;}
- failures=0;schedule(token);});
+ try{JSONObject data=new JSONObject(raw);more=data.optBoolean("more");if(data.has("messages")){DiagnosticLog.add("DOM","Mutation records: "+data.optInt("changes"));DiagnosticLog.add("MSG","Candidate nodes: "+data.optInt("messages"));DiagnosticLog.add("APPT","Candidate nodes: "+data.optInt("appointments"));ObservedEvent.logRows(data.optJSONArray("messageRows"),false);ObservedEvent.logRows(data.optJSONArray("appointmentRows"),true);boolean m=quality(data.optJSONObject("messageQuality"),false),a=quality(data.optJSONObject("appointmentQuality"),true);if(m||a){start(v);return;}}}
+ catch(Exception e){DiagnosticLog.add("WARN","Observer unavailable; retrying");}
+ schedule(token);});
  }
 }
