@@ -19,7 +19,7 @@ final class AdapterStore {
  }
  private JSONObject state(String module)throws Exception{return new JSONObject(new String(file(module).readFully(),java.nio.charset.StandardCharsets.UTF_8));}
  JSONObject load(String module)throws Exception{synchronized(LOCK){
- try{return verify(module,state(module).getJSONObject("current"));}catch(Exception e){try{return verify(module,state(module).getJSONObject("previous"));}catch(Exception ignored){return AdapterRuntime.load(context,module);}}
+ JSONObject baseline=AdapterRuntime.load(context,module);for(String slot:new String[]{"current","previous"}){try{JSONObject candidate=verify(module,state(module).getJSONObject(slot));if(candidate.getInt("revision")>=baseline.getInt("revision"))return candidate;}catch(Exception ignored){}}return baseline;
  }}
  private void write(String module,JSONObject state)throws Exception{
  AtomicFile f=file(module);FileOutputStream out=f.startWrite();try{out.write(state.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));f.finishWrite(out);}catch(Exception e){f.failWrite(out);throw e;}
@@ -28,7 +28,7 @@ final class AdapterStore {
  JSONObject candidate=verify(module,envelope);JSONObject old=new JSONObject();try{old=state(module);}catch(Exception ignored){}
  int revision=candidate.getInt("revision");if(revision<=Math.max(load(module).getInt("revision"),old.optInt("high_water",0)))return false;
  JSONObject next=new JSONObject().put("current",envelope).put("high_water",revision);
- if(old.has("current")){try{verify(module,old.getJSONObject("current"));next.put("previous",old.getJSONObject("current"));}catch(Exception ignored){}}
+ for(String slot:new String[]{"current","previous"}){try{verify(module,old.getJSONObject(slot));next.put("previous",old.getJSONObject(slot));break;}catch(Exception ignored){}}
  write(module,next);return true;
  }}
  boolean rollbackIfCurrent(String module,int revision)throws Exception{synchronized(LOCK){
