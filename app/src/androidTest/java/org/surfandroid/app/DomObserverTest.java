@@ -21,11 +21,11 @@ public class DomObserverTest {
  SelectorConfig.validationScript(new String[]{".message",".appointment",".body",".service"}),
  DomObserver.installScript(),
  extraction,
- "document.body.insertAdjacentHTML('beforeend','<div data-dialog-row data-conversation-id=\"c1\" data-listing-id=\"l1\" data-unread-count=\"3\"></div><div data-marker=\"message\" data-id=\"m1\" data-direction=\"incoming\" data-sender-name=\"Fixture sender\"><span class=\"message-body\">Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\" data-client-name=\"Fixture client\" data-provider-name=\"Fixture provider\" data-total-price=\"1500\" data-currency=\"RUB\" data-conversation-id=\"c1\"><span data-service-name=\"Service A\"></span></div>');true",
+ "document.body.insertAdjacentHTML('beforeend','<div data-dialog-row data-conversation-id=\"c1\" data-listing-id=\"l1\" data-unread-count=\"3\"></div><div data-marker=\"message\" data-id=\"m1\" data-direction=\"incoming\" data-sender-name=\"Fixture sender\"><span data-marker=\"messageText\">Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\" data-client-name=\"Fixture client\" data-provider-name=\"Fixture provider\" data-total-price=\"1500\" data-currency=\"RUB\" data-conversation-id=\"c1\"><span data-service-name=\"Service A\"></span></div>');true",
  "new Promise(resolve=>setTimeout(()=>resolve(true),100))",
  extraction,
  extraction,
- "for(let i=0;i<250;i++){const e=document.createElement('div');e.setAttribute('data-message-id','bulk'+i);document.body.appendChild(e)};true",
+ "for(let i=0;i<250;i++){const e=document.createElement('div');e.setAttribute('data-marker','message');e.setAttribute('data-message-id','bulk'+i);document.body.appendChild(e)};true",
  extraction,extraction,extraction,extraction
  ),v->{result[0]=v;done.countDown();}));
  });
@@ -71,7 +71,7 @@ public class DomObserverTest {
  try{
  ins.runOnMainSync(()->{BrowserSession.localFixture=true;assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/recycle",Arrays.asList(
  DomObserver.installScript(),
- "for(let i=0;i<101;i++){let e=document.createElement('div');e.setAttribute('data-message-id','m'+i);document.body.appendChild(e)};true",
+ "for(let i=0;i<101;i++){let e=document.createElement('div');e.setAttribute('data-marker','message');e.setAttribute('data-message-id','m'+i);document.body.appendChild(e)};true",
  extraction,
  "document.querySelector('[data-message-id=m100]').setAttribute('data-message-id','replacement');true",
  extraction,extraction,extraction
