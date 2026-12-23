@@ -31,6 +31,11 @@ final class AdapterStore {
  if(old.has("current")){try{verify(module,old.getJSONObject("current"));next.put("previous",old.getJSONObject("current"));}catch(Exception ignored){}}
  write(module,next);return true;
  }}
+ boolean rollbackIfCurrent(String module,int revision)throws Exception{synchronized(LOCK){
+ JSONObject old;try{old=state(module);}catch(java.io.FileNotFoundException e){return false;}
+ if(!old.has("current")||verify(module,old.getJSONObject("current")).getInt("revision")!=revision)return false;
+ rollback(module);return true;
+ }}
  void rollback(String module)throws Exception{synchronized(LOCK){
  JSONObject old=state(module),next=new JSONObject().put("high_water",old.optInt("high_water",0));
  if(old.has("previous")){verify(module,old.getJSONObject("previous"));next.put("current",old.getJSONObject("previous"));}
