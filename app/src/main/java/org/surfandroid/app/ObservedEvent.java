@@ -9,13 +9,14 @@ final class ObservedEvent {
  private static boolean overflow;
  private static String account;
  private static long generation;
+ private static Integer unreadTotal;
  private static final LinkedHashMap<String,JSONObject> merged=new LinkedHashMap<>(16,.75f,true);
  static synchronized void scope(String verifiedAccount){if(!java.util.Objects.equals(verifiedAccount,account)){reset();DiagnosticLog.clear();}account=verifiedAccount;}
  static synchronized void documentChanged(){generation++;if(account==null){reset();DiagnosticLog.clear();}}
  static synchronized boolean authenticated(){return account!=null;}
  static synchronized boolean applyAccount(String candidate){String valid=candidate!=null&&candidate.matches("[A-Za-z0-9_-]{1,128}")?candidate:null;boolean changed=!java.util.Objects.equals(valid,account);scope(valid);if(changed)DiagnosticLog.add("CORE",valid==null?"Account identity unavailable":"Account context established or changed");return valid!=null;}
  private static final ConversationIndex index=new ConversationIndex();
- static synchronized void reset(){generation++;account=null;merged.clear();seen.clear();overflow=false;index.clear();}
+ static synchronized void reset(){generation++;account=null;unreadTotal=null;merged.clear();seen.clear();overflow=false;index.clear();}
  static String date(String value){try{return OffsetDateTime.parse(value).toInstant().toString();}catch(java.time.DateTimeException e){return null;}}
  static String status(String value){
  switch(value.trim().toLowerCase(Locale.ROOT)){
@@ -68,7 +69,7 @@ final class ObservedEvent {
  if(account==null||!account.equals(verifiedAccount)||token!=generation)return false;
  JSONArray rows=page.getJSONArray("rows");
  for(int i=0;i<rows.length();i++){JSONObject event=rows.getJSONObject(i);
- if("counters".equals(kind)){if(event.has("unread_count"))DiagnosticLog.add("MSG","Unread total: "+event.getInt("unread_count"));continue;}
+ if("counters".equals(kind)){if(event.has("unread_count")){int current=event.getInt("unread_count");if(unreadTotal==null)DiagnosticLog.add("MSG","Unread baseline: "+current);else if(unreadTotal!=current)DiagnosticLog.add("MSG","Unread total changed: "+unreadTotal+" -> "+current);unreadTotal=current;}continue;}
  event.put("platform","avito");publish(event,true);
  }
  DiagnosticLog.add("DOM","Structured "+kind+": accepted="+rows.length()+" rejected="+page.optInt("rejected")+" hasMore="+page.optString("has_more","unknown"));
