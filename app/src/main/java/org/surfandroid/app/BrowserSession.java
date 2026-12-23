@@ -11,7 +11,8 @@ public final class BrowserSession {
  private static final TaskScheduler tasks=new TaskScheduler();
  private static String taskUrl,restoreUrl,result;
  private static java.util.List<String> scripts;
- private static int step;
+ private static int step,scrollX,scrollY;
+ private static String slot;
  private static org.json.JSONArray results;
  private static ValueCallback<String> callback;
  private static Runnable taskDone;
@@ -32,7 +33,7 @@ public final class BrowserSession {
  Uri uri=Uri.parse(url);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return false;
  Context context=c.getApplicationContext();
  return tasks.submit(done->{WebView v=get(context);restoreUrl=v.getUrl();if(restoreUrl==null||!platform.allowsNavigation(Uri.parse(restoreUrl)))restoreUrl=HOME;
- taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,20000);v.loadUrl(url);});
+ scrollX=v.getScrollX();scrollY=v.getScrollY();taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,20000);v.loadUrl(url);});
  }
  private static void restore(String value){
  if(taskDone==null||restoring)return;
@@ -55,7 +56,24 @@ public final class BrowserSession {
  if(!taskUrl.equals(v.getUrl())){restore(null);return;}
  if(step==scripts.size()){restore(results.toString());return;}
  String js=scripts.get(step++);
- v.evaluateJavascript(js,value->{if(token!=generation||restoring)return;if(value==null){restore(null);return;}results.put(value);handler.post(()->runStep(v,token));});
+ slot="__surf_"+java.util.UUID.randomUUID().toString().replace("-","");
+ String key=org.json.JSONObject.quote(slot);
+ String wrapped="(()=>{const k="+key+";window[k]={state:'pending'};Promise.resolve().then(()=> (0,eval)("+org.json.JSONObject.quote(js)+")).then(v=>{try{window[k]={state:'ok',value:JSON.stringify(v)??'null'}}catch(e){window[k]={state:'error'}}},()=>{window[k]={state:'error'}});return true})()";
+ v.evaluateJavascript(wrapped,value->{if(token==generation&&!restoring)pollStep(v,token,key);});
+ }
+ private static void pollStep(WebView v,int token,String key){
+ if(token!=generation||restoring||v!=web)return;
+ if(!taskUrl.equals(v.getUrl())){restore(null);return;}
+ v.evaluateJavascript("(()=>{const k="+key+",r=window[k];if(r&&r.state!=='pending')delete window[k];return r||null})()",raw->{
+ if(token!=generation||restoring)return;
+ try{
+ org.json.JSONObject response=new org.json.JSONObject(raw);
+ String state=response.optString("state");
+ if("ok".equals(state)){results.put(response.getString("value"));handler.post(()->runStep(v,token));}
+ else if("pending".equals(state))handler.postDelayed(()->pollStep(v,token,key),100);
+ else restore(null);
+ }catch(Exception e){restore(null);}
+ });
  }
  // Deterministic in-process fixture for instrumentation; never set by remote input.
  static volatile boolean localFixture;
@@ -74,8 +92,9 @@ public final class BrowserSession {
  }
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!(taskUrl!=null&&!restoring?sameHost(r.getUrl().toString(),taskUrl):platform.allowsNavigation(r.getUrl()));}
  @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();if(taskDone==null||v!=web)return;
- if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl()))complete(result);return;}
+ if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl())){v.scrollTo(scrollX,scrollY);complete(result);}return;}
  if(!executing&&url.equals(taskUrl)&&url.equals(v.getUrl())){executing=true;runStep(v,generation);}}
+ @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(v==web&&taskDone!=null&&request.isForMainFrame()){if(restoring)complete(null);else restore(null);}}
  @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){
  ViewGroup parent=(ViewGroup)v.getParent();if(parent!=null)parent.removeView(v);v.destroy();web=null;complete(null);health="Renderer stopped";
  if(new ProfileManager(app).recovery()&&(parent!=null||SurfCoreService.running)){WebView replacement=get(app);if(parent!=null)parent.addView(replacement,new android.widget.LinearLayout.LayoutParams(-1,0,1));}return true;
