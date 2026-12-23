@@ -7,6 +7,7 @@ final class AdapterRuntime {
  if(raw.length()>65536)throw new JSONException("Package too large");
  JSONObject p=new JSONObject(raw);
  if(p.getInt("schema_version")!=1||!"avito".equals(p.getString("adapter_id"))||!module.equals(p.getString("module"))||p.getInt("revision")<1)throw new JSONException("Incompatible package");
+ if("structured".equals(module)){StructuredRuntime.validate(p);return p;}
  validateObject(p,true);if(p.has("services"))validateObject(p.getJSONObject("services"),false);
  return p;
  }
