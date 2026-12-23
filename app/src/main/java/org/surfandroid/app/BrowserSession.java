@@ -8,6 +8,7 @@ public final class BrowserSession {
  static final String HOME=platform.homeUrl();
  static String health="Waiting for JS check";
  private static WebView web;
+ private static final DomObserver observer=new DomObserver();
  private static final TaskScheduler tasks=new TaskScheduler();
  private static String taskUrl,restoreUrl,result;
  private static java.util.List<String> scripts;
@@ -34,7 +35,7 @@ public final class BrowserSession {
  Uri uri=Uri.parse(url);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return false;
  Context context=c.getApplicationContext();
  return tasks.submit(done->{WebView v=get(context);restoreUrl=v.getUrl();if(restoreUrl==null||!platform.allowsNavigation(Uri.parse(restoreUrl)))restoreUrl=HOME;
- scrollX=v.getScrollX();scrollY=v.getScrollY();DiagnosticLog.add("CORE","Scenario started");taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,scenarioTimeoutMs);v.loadUrl(url);});
+ scrollX=v.getScrollX();scrollY=v.getScrollY();observer.stop();DiagnosticLog.add("CORE","Scenario started");taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,scenarioTimeoutMs);v.loadUrl(url);});
  }
  private static void restore(String value){
  if(taskDone==null||restoring)return;
@@ -92,8 +93,9 @@ public final class BrowserSession {
  return null;
  }
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!(taskUrl!=null&&!restoring?sameHost(r.getUrl().toString(),taskUrl):platform.allowsNavigation(r.getUrl()));}
- @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();DiagnosticLog.add("WEB","Page loaded");if(taskDone==null||v!=web)return;
- if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl())){v.scrollTo(scrollX,scrollY);complete(result);}return;}
+ @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(v==web)observer.abandon();}
+ @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();DiagnosticLog.add("WEB","Page loaded");if(v!=web)return;if(taskDone==null){if(!localFixture&&platform.allowsNavigation(Uri.parse(url))&&url.equals(v.getUrl()))observer.start(v);return;}
+ if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl())){v.scrollTo(scrollX,scrollY);complete(result);if(!localFixture&&taskDone==null&&platform.allowsNavigation(Uri.parse(url)))observer.start(v);}return;}
  if(!executing&&url.equals(taskUrl)&&url.equals(v.getUrl())){executing=true;runStep(v,generation);}}
  @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(v==web&&taskDone!=null&&request.isForMainFrame()&&request.getUrl().toString().equals(restoring?restoreUrl:taskUrl)){if(restoring)complete(null);else restore(null);}}
  @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){
@@ -103,6 +105,7 @@ public final class BrowserSession {
  }
  static void recoverRenderer(WebView v){
  if(v!=web)return;
+ observer.abandon();
  ViewGroup parent=(ViewGroup)v.getParent();String target=restoreUrl;
  boolean active=taskDone!=null;
  if(parent!=null)parent.removeView(v);v.destroy();web=null;
@@ -115,5 +118,5 @@ public final class BrowserSession {
  }
  static void attach(Context c,android.widget.LinearLayout parent){WebView v=get(c);detach();parent.addView(v,new android.widget.LinearLayout.LayoutParams(-1,0,1));v.onResume();}
  static void detach(){if(web!=null&&web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);}
- static void releaseIfDetached(){if(web!=null&&web.getParent()==null){complete(null);CookieManager.getInstance().flush();web.destroy();web=null;}}
+ static void releaseIfDetached(){if(web!=null&&web.getParent()==null){observer.abandon();complete(null);CookieManager.getInstance().flush();web.destroy();web=null;}}
 }
