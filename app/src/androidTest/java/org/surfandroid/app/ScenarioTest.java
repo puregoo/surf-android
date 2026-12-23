@@ -22,6 +22,37 @@ public class ScenarioTest {
  assertEquals("42",new org.json.JSONArray(values[1]).getString(0));
  }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
  }
+ @Test public void pendingPromiseTimesOut() throws Exception {
+ android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
+ CountDownLatch done=new CountDownLatch(2);
+ String[] values=new String[2];
+ try{
+ ins.runOnMainSync(()->{
+ BrowserSession.localFixture=true;BrowserSession.scenarioTimeoutMs=3000;
+ assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/pending",Arrays.asList("new Promise(()=>{})"),v->{values[0]=v;BrowserSession.scenarioTimeoutMs=20000;done.countDown();}));
+ assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/after",Arrays.asList("42"),v->{values[1]=v;done.countDown();}));
+ });
+ assertTrue(done.await(60,TimeUnit.SECONDS));assertNull(values[0]);assertNotNull(values[1]);
+ assertEquals("42",new org.json.JSONArray(values[1]).getString(0));
+ }finally{ins.runOnMainSync(()->{BrowserSession.scenarioTimeoutMs=20000;BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
+ }
+ @Test public void simulatedRendererLoss() throws Exception {
+ android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
+ CountDownLatch done=new CountDownLatch(2);
+ WebView[] original=new WebView[1];String[] values=new String[2];
+ try{
+ ins.runOnMainSync(()->{
+ BrowserSession.localFixture=true;
+ original[0]=BrowserSession.get(ins.getTargetContext());
+ assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/crash",Arrays.asList("new Promise(()=>{})"),v->{values[0]=v;done.countDown();}));
+ assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/recovered",Arrays.asList("42"),v->{values[1]=v;done.countDown();}));
+ BrowserSession.recoverRenderer(original[0]);
+ });
+ assertTrue(done.await(60,TimeUnit.SECONDS));assertNull(values[0]);assertNotNull(values[1]);
+ assertEquals("42",new org.json.JSONArray(values[1]).getString(0));
+ ins.runOnMainSync(()->assertNotSame(original[0],BrowserSession.get(ins.getTargetContext())));
+ }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
+ }
  @Test public void scenarioAndQueue() throws Exception {
  android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
  CountDownLatch done=new CountDownLatch(2);
