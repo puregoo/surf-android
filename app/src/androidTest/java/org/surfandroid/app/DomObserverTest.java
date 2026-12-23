@@ -24,7 +24,9 @@ public class DomObserverTest {
  "document.body.insertAdjacentHTML('beforeend','<div data-marker=\"message\" data-id=\"m1\" data-direction=\"incoming\" data-sender-name=\"Fixture sender\"><span class=\"message-body\">Fixture message</span></div><div data-appointment-id=\"a1\" data-status=\"confirmed\" data-client-name=\"Fixture client\" data-provider-name=\"Fixture provider\" data-total-price=\"1500\" data-currency=\"RUB\" data-conversation-id=\"c1\"><span data-service-name=\"Service A\"></span></div>');true",
  "new Promise(resolve=>setTimeout(()=>resolve(true),100))",
  extraction,
- extraction
+ extraction,
+ "for(let i=0;i<250;i++){const e=document.createElement('div');e.setAttribute('data-message-id','bulk'+i);document.body.appendChild(e)};true",
+ extraction,extraction,extraction,extraction
  ),v->{result[0]=v;done.countDown();}));
  });
  assertTrue(done.await(60,TimeUnit.SECONDS));assertNotNull(result[0]);
@@ -38,6 +40,7 @@ public class DomObserverTest {
  JSONObject appt=ObservedEvent.normalize(changed.getJSONArray("appointmentRows").getJSONObject(0),true);
  assertEquals("appointment.observed",appt.getString("type"));assertEquals("confirmed",appt.getString("status"));assertFalse(appt.has("start"));assertEquals("Fixture client",appt.getString("client_name"));assertEquals("Fixture provider",appt.getString("provider_name"));assertEquals("1500",appt.getString("total_price"));assertEquals("c1",appt.getString("conversation_id"));assertEquals("Service A",appt.getJSONArray("services").getJSONObject(0).getString("name"));
  assertFalse(new JSONObject(steps.getString(7)).has("messages"));
+ java.util.Set<String> ids=new java.util.HashSet<>();for(int i=9;i<=11;i++){JSONObject batch=new JSONObject(steps.getString(i));assertEquals(i<11,batch.getBoolean("more"));JSONArray rows=batch.getJSONArray("messageRows");for(int j=0;j<rows.length();j++)assertTrue(ids.add(rows.getJSONObject(j).getString("id")));}assertEquals(251,ids.size());assertFalse(new JSONObject(steps.getString(12)).has("messages"));
  }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
  }
 }
