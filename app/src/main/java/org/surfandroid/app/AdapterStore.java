@@ -5,6 +5,7 @@ import org.json.*;
 import java.io.*;
 import java.security.*;
 final class AdapterStore {
+ private static final Object LOCK=new Object();
  private final Context context;
  private final PublicKey key;
  AdapterStore(Context c,PublicKey key){context=c.getApplicationContext();this.key=key;}
@@ -17,22 +18,22 @@ final class AdapterStore {
  return AdapterRuntime.parse(payload,module);
  }
  private JSONObject state(String module)throws Exception{return new JSONObject(new String(file(module).readFully(),java.nio.charset.StandardCharsets.UTF_8));}
- synchronized JSONObject load(String module)throws Exception{
+ JSONObject load(String module)throws Exception{synchronized(LOCK){
  try{return verify(module,state(module).getJSONObject("current"));}catch(Exception e){try{return verify(module,state(module).getJSONObject("previous"));}catch(Exception ignored){return AdapterRuntime.load(context,module);}}
- }
+ }}
  private void write(String module,JSONObject state)throws Exception{
  AtomicFile f=file(module);FileOutputStream out=f.startWrite();try{out.write(state.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));f.finishWrite(out);}catch(Exception e){f.failWrite(out);throw e;}
  }
- synchronized boolean install(String module,JSONObject envelope)throws Exception{
+ boolean install(String module,JSONObject envelope)throws Exception{synchronized(LOCK){
  JSONObject candidate=verify(module,envelope);JSONObject old=new JSONObject();try{old=state(module);}catch(Exception ignored){}
  int revision=candidate.getInt("revision");if(revision<=Math.max(load(module).getInt("revision"),old.optInt("high_water",0)))return false;
  JSONObject next=new JSONObject().put("current",envelope).put("high_water",revision);
  if(old.has("current")){try{verify(module,old.getJSONObject("current"));next.put("previous",old.getJSONObject("current"));}catch(Exception ignored){}}
  write(module,next);return true;
- }
- synchronized void rollback(String module)throws Exception{
+ }}
+ void rollback(String module)throws Exception{synchronized(LOCK){
  JSONObject old=state(module),next=new JSONObject().put("high_water",old.optInt("high_water",0));
  if(old.has("previous")){verify(module,old.getJSONObject("previous"));next.put("current",old.getJSONObject("previous"));}
  write(module,next);
- }
+ }}
 }
