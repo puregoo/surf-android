@@ -13,6 +13,7 @@ public final class BrowserSession {
  private static java.util.List<String> scripts;
  private static int step,scrollX,scrollY;
  private static String slot;
+ static long scenarioTimeoutMs=20000;
  private static org.json.JSONArray results;
  private static ValueCallback<String> callback;
  private static Runnable taskDone;
@@ -33,7 +34,7 @@ public final class BrowserSession {
  Uri uri=Uri.parse(url);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return false;
  Context context=c.getApplicationContext();
  return tasks.submit(done->{WebView v=get(context);restoreUrl=v.getUrl();if(restoreUrl==null||!platform.allowsNavigation(Uri.parse(restoreUrl)))restoreUrl=HOME;
- scrollX=v.getScrollX();scrollY=v.getScrollY();taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,20000);v.loadUrl(url);});
+ scrollX=v.getScrollX();scrollY=v.getScrollY();taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,scenarioTimeoutMs);v.loadUrl(url);});
  }
  private static void restore(String value){
  if(taskDone==null||restoring)return;
@@ -94,12 +95,23 @@ public final class BrowserSession {
  @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();if(taskDone==null||v!=web)return;
  if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl())){v.scrollTo(scrollX,scrollY);complete(result);}return;}
  if(!executing&&url.equals(taskUrl)&&url.equals(v.getUrl())){executing=true;runStep(v,generation);}}
- @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(v==web&&taskDone!=null&&request.isForMainFrame()){if(restoring)complete(null);else restore(null);}}
+ @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(v==web&&taskDone!=null&&request.isForMainFrame()&&request.getUrl().toString().equals(restoring?restoreUrl:taskUrl)){if(restoring)complete(null);else restore(null);}}
  @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){
- ViewGroup parent=(ViewGroup)v.getParent();if(parent!=null)parent.removeView(v);v.destroy();web=null;complete(null);health="Renderer stopped";
- if(new ProfileManager(app).recovery()&&(parent!=null||SurfCoreService.running)){WebView replacement=get(app);if(parent!=null)parent.addView(replacement,new android.widget.LinearLayout.LayoutParams(-1,0,1));}return true;
+ recoverRenderer(v);return true;
  }
  });web.loadUrl(HOME);return web;
+ }
+ static void recoverRenderer(WebView v){
+ if(v!=web)return;
+ ViewGroup parent=(ViewGroup)v.getParent();String target=restoreUrl;
+ boolean active=taskDone!=null;
+ if(parent!=null)parent.removeView(v);v.destroy();web=null;
+ health="Renderer stopped";
+ if(new ProfileManager(app).recovery()&&(active||parent!=null||SurfCoreService.running)){
+ WebView replacement=get(app);if(parent!=null)parent.addView(replacement,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+ if(active){handler.removeCallbacks(timeout);generation++;result=null;restoring=true;restoreUrl=target==null?HOME:target;handler.postDelayed(timeout,20000);replacement.loadUrl(restoreUrl);return;}
+ }
+ complete(null);
  }
  static void attach(Context c,android.widget.LinearLayout parent){WebView v=get(c);detach();parent.addView(v,new android.widget.LinearLayout.LayoutParams(-1,0,1));v.onResume();}
  static void detach(){if(web!=null&&web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);}
