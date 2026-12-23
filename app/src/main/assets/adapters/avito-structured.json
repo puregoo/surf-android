@@ -1,0 +1,41 @@
+{
+  "revision": 1,
+  "roots": [
+    "",
+    "success",
+    "data",
+    "result"
+  ],
+  "messages": "messages",
+  "dialogs": "channels",
+  "counters": "counters",
+  "message_id": [
+    "id",
+    "messageId",
+    "message_id"
+  ],
+  "author": [
+    "authorId",
+    "author.id"
+  ],
+  "text": [
+    "body.text.text",
+    "text"
+  ],
+  "chunks": "body.composite.chunks",
+  "image": "body.image.imageId",
+  "channel": [
+    "channelId",
+    "id"
+  ],
+  "unread": [
+    "unreadCount",
+    "unread",
+    "counter"
+  ],
+  "cursor": [
+    "cursor",
+    "nextCursor"
+  ],
+  "more": "hasMore"
+}
