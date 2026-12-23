@@ -53,7 +53,10 @@ final class ObservedEvent {
  private static String canonical(Object v)throws JSONException{
  if(v instanceof JSONObject){JSONObject o=(JSONObject)v;TreeSet<String> keys=new TreeSet<>();o.keys().forEachRemaining(keys::add);StringJoiner j=new StringJoiner(",","{","}");for(String k:keys)j.add(JSONObject.quote(k)+":"+canonical(o.get(k)));return j.toString();}
  if(v instanceof JSONArray){JSONArray a=(JSONArray)v;StringJoiner j=new StringJoiner(",","[","]");for(int i=0;i<a.length();i++)j.add(canonical(a.get(i)));return j.toString();}
- return JSONObject.valueToString(v);
+ if(v==null||v==JSONObject.NULL)return "null";
+ if(v instanceof Number)return JSONObject.numberToString((Number)v);
+ if(v instanceof Boolean)return v.toString();
+ return JSONObject.quote(v.toString());
  }
  static synchronized boolean changed(JSONObject event){
  String key=new JSONArray().put(event.optString("type")).put(event.optString("conversation_id")).put(event.optString("id")).toString();
