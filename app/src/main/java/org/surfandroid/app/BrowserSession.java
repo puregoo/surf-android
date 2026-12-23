@@ -9,7 +9,10 @@ public final class BrowserSession {
  static String health="Waiting for JS check";
  private static WebView web;
  private static final TaskScheduler tasks=new TaskScheduler();
- private static String taskUrl,restoreUrl,script,result;
+ private static String taskUrl,restoreUrl,result;
+ private static java.util.List<String> scripts;
+ private static int step;
+ private static org.json.JSONArray results;
  private static ValueCallback<String> callback;
  private static Runnable taskDone;
  private static boolean restoring,executing;
@@ -20,11 +23,16 @@ public final class BrowserSession {
  static boolean visit(Context c,String url){return executeLocal(c,url,"document.title",value->{});}
  // Only trusted in-process callers; no network command receiver.
  static boolean executeLocal(Context c,String url,String js,ValueCallback<String> output){
- if(url==null||js==null||output==null)return false;
+ return executeScenario(c,url,java.util.Collections.singletonList(js),output);
+ }
+ static boolean executeScenario(Context c,String url,java.util.List<String> steps,ValueCallback<String> output){
+ if(url==null||steps==null||steps.isEmpty()||steps.size()>32||output==null)return false;
+ java.util.List<String> copy=new java.util.ArrayList<>(steps);
+ for(String js:copy)if(js==null||js.length()>65536)return false;
  Uri uri=Uri.parse(url);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return false;
  Context context=c.getApplicationContext();
  return tasks.submit(done->{WebView v=get(context);restoreUrl=v.getUrl();if(restoreUrl==null||!platform.allowsNavigation(Uri.parse(restoreUrl)))restoreUrl=HOME;
- taskUrl=url;script=js;callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,20000);v.loadUrl(url);});
+ taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,20000);v.loadUrl(url);});
  }
  private static void restore(String value){
  if(taskDone==null||restoring)return;
@@ -35,12 +43,19 @@ public final class BrowserSession {
  private static void complete(String value){
  if(taskDone==null)return;
  handler.removeCallbacks(timeout);generation++;Runnable done=taskDone;ValueCallback<String> output=callback;
- taskDone=null;callback=null;taskUrl=null;restoreUrl=null;script=null;result=null;restoring=false;executing=false;
+ taskDone=null;callback=null;taskUrl=null;restoreUrl=null;scripts=null;results=null;result=null;restoring=false;executing=false;
  health=value==null?"Task failed or interrupted":"Task complete";
  try{output.onReceiveValue(value);}finally{done.run();}
  }
  private static boolean sameHost(String url,String expected){
  Uri u=Uri.parse(url),e=Uri.parse(expected);return "https".equals(u.getScheme())&&java.util.Objects.equals(u.getHost(),e.getHost())&&u.getPort()==e.getPort();
+ }
+ private static void runStep(WebView v,int token){
+ if(token!=generation||restoring||v!=web)return;
+ if(!taskUrl.equals(v.getUrl())){restore(null);return;}
+ if(step==scripts.size()){restore(results.toString());return;}
+ String js=scripts.get(step++);
+ v.evaluateJavascript(js,value->{if(token!=generation||restoring)return;if(value==null){restore(null);return;}results.put(value);handler.post(()->runStep(v,token));});
  }
  private static Context app;
  static WebView get(Context c){
@@ -53,8 +68,8 @@ public final class BrowserSession {
  web.setWebViewClient(new WebViewClient(){
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!(taskUrl!=null&&!restoring?sameHost(r.getUrl().toString(),taskUrl):platform.allowsNavigation(r.getUrl()));}
  @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();if(taskDone==null||v!=web)return;
- if(restoring){if(platform.allowsNavigation(Uri.parse(url)))complete(result);return;}
- if(!executing&&sameHost(url,taskUrl)){executing=true;int token=generation;v.evaluateJavascript(script,value->{if(token==generation&&!restoring)restore(value);});}}
+ if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl()))complete(result);return;}
+ if(!executing&&url.equals(taskUrl)&&url.equals(v.getUrl())){executing=true;runStep(v,generation);}}
  @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){
  ViewGroup parent=(ViewGroup)v.getParent();if(parent!=null)parent.removeView(v);v.destroy();web=null;complete(null);health="Renderer stopped";
  if(new ProfileManager(app).recovery()&&(parent!=null||SurfCoreService.running)){WebView replacement=get(app);if(parent!=null)parent.addView(replacement,new android.widget.LinearLayout.LayoutParams(-1,0,1));}return true;
