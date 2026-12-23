@@ -15,6 +15,8 @@ final class ObservedEvent {
  switch(value.trim().toLowerCase(Locale.ROOT)){
  case "confirmed":case "подтверждена":return "confirmed";
  case "pending":case "ожидает подтверждения":return "pending";
+ case "cancelled_by_provider":case "отменена нами":return "cancelled_by_provider";
+ case "cancelled_by_client":case "отменена клиентом":return "cancelled_by_client";
  case "cancelled":case "canceled":case "отменена":return "cancelled";
  case "completed":case "завершена":return "completed";
  default:return "unknown";
@@ -28,17 +30,18 @@ final class ObservedEvent {
  String start=date(row.optString("start","")),end=date(row.optString("end",""));
  if(start!=null)out.put("start",start);if(end!=null)out.put("end",end);
  if(start!=null&&end!=null){long seconds=Duration.between(java.time.Instant.parse(start),java.time.Instant.parse(end)).getSeconds();if(seconds>=0)out.put("duration_seconds",seconds);}
+ JSONArray services=row.optJSONArray("services");if(services!=null){JSONArray normalized=new JSONArray();for(int i=0;i<services.length();i++){JSONObject service=services.optJSONObject(i);if(service==null)continue;JSONObject item=new JSONObject();for(String field:new String[]{"id","name","price","currency","quantity","duration_seconds"})if(service.has(field)&&!service.isNull(field))item.put(field,service.get(field));if(item.length()>0)normalized.put(item);}out.put("services",normalized);}
  String raw=row.optString("status","").trim();if(!raw.isEmpty())out.put("status",status(raw));
  }else{
  String direction=row.optString("direction","");if("incoming".equals(direction)||"outgoing".equals(direction))out.put("direction",direction);
  String conversation=row.optString("conversation-id","").trim();if(!conversation.isEmpty())out.put("conversation_id",conversation);
- String body=row.optString("text","");if(!body.isEmpty())out.put("text",body.substring(0,Math.min(512,body.length())));
+ String body=row.optString("text","");if(!body.isEmpty())out.put("text",body);
  }
  return out;
  }
  static synchronized boolean changed(JSONObject event){
  String key=event.optString("type")+"\n"+event.optString("conversation_id")+"\n"+event.optString("id");
- String fingerprint=event.toString();
+ String fingerprint;try{fingerprint=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(event.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e); }
  if(fingerprint.equals(seen.put(key,fingerprint)))return false;
  if(seen.size()>LIMIT)seen.remove(seen.keySet().iterator().next());
  return true;
@@ -47,10 +50,11 @@ final class ObservedEvent {
  if(rows==null)return;
  for(int i=0;i<Math.min(100,rows.length());i++){
  JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject event=normalize(row,appointment);if(event==null)continue;
- if(!showText)event.remove("text");
+ 
  if(!changed(event))continue;
  String summary=event.optString("type")+" fields="+event.length();
  for(String field:new String[]{"direction","start","end","duration_seconds","status"})if(event.has(field))summary+=" "+field+"="+event.optString(field);
+ if(event.has("services"))summary+=" services="+event.optJSONArray("services").length();
  if(showText&&event.has("text"))summary+=" text="+event.optString("text");
  DiagnosticLog.add(appointment?"APPT":"MSG",summary);
  }
