@@ -36,7 +36,7 @@ public class ObservedEventTest {
  JSONArray rows=new JSONArray().put(new JSONObject().put("id","m1").put("text","synthetic private text"));
  ObservedEvent.logRows(rows,false);assertTrue(DiagnosticLog.snapshot().contains("synthetic private text"));
  ObservedEvent.logRows(rows,false);assertTrue(DiagnosticLog.snapshot("MSG").contains("synthetic private text"));assertEquals("",DiagnosticLog.snapshot("APPT"));
- assertFalse(DiagnosticLog.snapshot().contains("synthetic private text"));
+ DiagnosticLog.clear();assertFalse(DiagnosticLog.snapshot().contains("synthetic private text"));
  }finally{ObservedEvent.reset();DiagnosticLog.clear();}
  }
 }
