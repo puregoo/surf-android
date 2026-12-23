@@ -4,9 +4,10 @@ import java.time.OffsetDateTime;
 import java.time.Duration;
 import java.util.*;
 final class ObservedEvent {
- private static final int LIMIT=512;
+ private static final int LIMIT=8192;
  private static final LinkedHashMap<String,String> seen=new LinkedHashMap<>(16,0.75f,true);
- static synchronized void reset(){seen.clear();}
+ private static boolean overflow;
+ static synchronized void reset(){seen.clear();overflow=false;}
  static String date(String value){try{return OffsetDateTime.parse(value).toInstant().toString();}catch(java.time.DateTimeException e){return null;}}
  static String status(String value){
  switch(value.trim().toLowerCase(Locale.ROOT)){
@@ -39,10 +40,10 @@ final class ObservedEvent {
  return out;
  }
  static synchronized boolean changed(JSONObject event){
- String key=event.optString("type")+"\n"+event.optString("conversation_id")+"\n"+event.optString("id");
+ String key=new JSONArray().put(event.optString("type")).put(event.optString("conversation_id")).put(event.optString("id")).toString();
  String fingerprint;try{fingerprint=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(event.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e); }
  if(fingerprint.equals(seen.put(key,fingerprint)))return false;
- if(seen.size()>LIMIT)seen.remove(seen.keySet().iterator().next());
+ if(seen.size()>LIMIT){seen.remove(seen.keySet().iterator().next());if(!overflow){overflow=true;DiagnosticLog.add("WARN","Deduplication capacity exceeded; repeats possible");}}
  return true;
  }
  static synchronized void logRows(JSONArray rows,boolean appointment) throws JSONException {
