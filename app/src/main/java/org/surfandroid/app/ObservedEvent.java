@@ -10,6 +10,8 @@ final class ObservedEvent {
  private static String account;
  private static long generation;
  private static Integer unreadTotal;
+ private static final int MERGE_CHAR_LIMIT=1048576;
+ private static int mergeChars;
  private static final Map<String,Set<String>> authoritative=new HashMap<>();
  private static final LinkedHashMap<String,JSONObject> merged=new LinkedHashMap<>(16,.75f,true);
  static synchronized void scope(String verifiedAccount){if(!java.util.Objects.equals(verifiedAccount,account)){reset();DiagnosticLog.clear();}account=verifiedAccount;}
@@ -17,7 +19,7 @@ final class ObservedEvent {
  static synchronized boolean authenticated(){return account!=null;}
  static synchronized boolean applyAccount(String candidate){String valid=candidate!=null&&candidate.matches("[A-Za-z0-9_-]{1,128}")?candidate:null;boolean changed=!java.util.Objects.equals(valid,account);scope(valid);if(changed)DiagnosticLog.add("CORE",valid==null?"Account identity unavailable":"Account context established or changed");return valid!=null;}
  private static final ConversationIndex index=new ConversationIndex();
- static synchronized void reset(){generation++;account=null;unreadTotal=null;merged.clear();authoritative.clear();seen.clear();overflow=false;index.clear();}
+ static synchronized void reset(){generation++;account=null;unreadTotal=null;merged.clear();mergeChars=0;authoritative.clear();seen.clear();overflow=false;index.clear();}
  static String date(String value){try{return OffsetDateTime.parse(value).toInstant().toString();}catch(java.time.DateTimeException e){return null;}}
  static String status(String value){
  switch(value.trim().toLowerCase(Locale.ROOT)){
@@ -85,16 +87,19 @@ final class ObservedEvent {
  return true;
  }
  private static void publish(JSONObject event,boolean structured)throws JSONException{
- if(authenticated()&&!event.optString("conversation_id").isEmpty()){
+ if(authenticated()&&!event.optString("conversation_id").isEmpty()&&event.toString().length()<=MERGE_CHAR_LIMIT){
  String key=new JSONArray().put(event.optString("type")).put(event.optString("conversation_id")).put(event.optString("id")).toString();
  JSONObject old=merged.get(key),next=old==null?new JSONObject():new JSONObject(old.toString());
  Set<String> owned=authoritative.computeIfAbsent(key,k->new HashSet<>());Iterator<String> fields=event.keys();while(fields.hasNext()){String f=fields.next();if(!event.isNull(f)&&(structured||!owned.contains(f)||f.equals("unread_count"))){next.put(f,event.get(f));if(structured)owned.add(f);}}
- merged.put(key,next);if(merged.size()>512){String evicted=merged.keySet().iterator().next();merged.remove(evicted);authoritative.remove(evicted);}event=next;
+ if(old!=null)mergeChars-=old.toString().length()+key.length();
+ merged.put(key,next);mergeChars+=next.toString().length()+key.length();while(merged.size()>512||mergeChars>MERGE_CHAR_LIMIT){String evicted=merged.keySet().iterator().next();mergeChars-=merged.remove(evicted).toString().length()+evicted.length();authoritative.remove(evicted);}event=next;
  }
  JSONObject transition=authenticated()?index.observe(event):null;
  if(changed(event))DiagnosticLog.add(event.optString("type").startsWith("appointment")?"APPT":"MSG",event.toString());
  if(transition!=null)DiagnosticLog.add("MSG",transition.toString());
  }
+ static synchronized int mergeSize(){return merged.size();}
+ static synchronized int mergeChars(){return mergeChars;}
  static synchronized void logDialogs(JSONArray rows)throws JSONException{
  if(rows==null)return;for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject event=normalizeDialog(row);if(event!=null){publish(event,false);}}
  }
