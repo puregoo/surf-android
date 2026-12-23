@@ -3,6 +3,8 @@ import android.content.*;
 public final class ProfileManager {
  private final SharedPreferences p;
  public ProfileManager(Context c){p=c.getSharedPreferences("surf_profile",Context.MODE_PRIVATE);}
+ public boolean wakeLock(){return p.getBoolean("wake_lock",false);}
+ public void setWakeLock(boolean enabled){p.edit().putBoolean("wake_lock",enabled).apply();}
  public boolean active(){return p.getBoolean("active",false);}
  public boolean heartbeat(){return p.getBoolean("heartbeat",true);}
  public boolean recovery(){return p.getBoolean("recovery",true);}
