@@ -4,7 +4,7 @@
 Single WebView, serial local scenarios, Promise timeout and simulated renderer recovery. CI run 51448984015 passed; physical phone validation pending.
 
 ## 0.1.4 diagnostics-first event core
-Bounded in-memory diagnostic log, raw observation / parsed / normalized event stages, category filters, copy and clear. No persistent event database yet. Sensitive message text opt-in; no cookies, credentials or tokens in logs. No additional WebView or permanent worker. Notification policy and native channels independent of event acquisition; connect after capture validation.
+Bounded in-memory diagnostic log, raw observation / parsed / normalized event stages, category filters, copy and clear. No persistent event database yet. Recognized message text always visible in diagnostics; no cookies, credentials or tokens in logs. No additional WebView or permanent worker. Notification policy and native channels independent of event acquisition; connect after capture validation.
 
 ## 0.2.0 UI
 Collapsible diagnostic panel, profiles, notification settings and resource diagnostics.
