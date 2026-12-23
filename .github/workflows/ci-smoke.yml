@@ -16,7 +16,7 @@ jobs:
           test -d "$ANDROID_HOME"
           ls "$ANDROID_HOME/platforms"
           echo 'Surf Android CI smoke test' > ci-result.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ci-result
           path: ci-result.txt
