@@ -18,7 +18,7 @@ public class DomObserverTest {
  assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/dom",Arrays.asList(
  DomObserver.installScript(),
  DomObserver.drainScript(),
- "document.body.insertAdjacentHTML('beforeend','<div data-message-id=\"m1\"></div><div data-appointment-id=\"a1\"></div>');true",
+ "document.body.insertAdjacentHTML('beforeend','<div data-message-id=\"m1\" data-direction=\"incoming\"></div><div data-appointment-id=\"a1\" data-status=\"confirmed\"></div>');true",
  "new Promise(resolve=>setTimeout(()=>resolve(true),100))",
  DomObserver.drainScript(),
  DomObserver.drainScript()
@@ -30,6 +30,10 @@ public class DomObserverTest {
  assertEquals(0,initial.getInt("messages"));
  JSONObject changed=new JSONObject(steps.getString(4));
  assertEquals(1,changed.getInt("messages"));assertEquals(1,changed.getInt("appointments"));assertTrue(changed.getInt("changes")>0);
+ JSONObject msg=ObservedEvent.normalize(changed.getJSONArray("messageRows").getJSONObject(0),false);
+ assertEquals("message.observed",msg.getString("type"));assertEquals("incoming",msg.getString("direction"));
+ JSONObject appt=ObservedEvent.normalize(changed.getJSONArray("appointmentRows").getJSONObject(0),true);
+ assertEquals("appointment.observed",appt.getString("type"));assertEquals("confirmed",appt.getString("status"));assertFalse(appt.has("start"));
  assertFalse(new JSONObject(steps.getString(5)).has("messages"));
  }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
  }
