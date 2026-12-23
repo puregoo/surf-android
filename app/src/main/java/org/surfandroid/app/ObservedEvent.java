@@ -8,8 +8,10 @@ final class ObservedEvent {
  private static final LinkedHashMap<String,String> seen=new LinkedHashMap<>(16,0.75f,true);
  private static boolean overflow;
  private static String account;
- static synchronized void scope(String verifiedAccount){if(verifiedAccount==null||!verifiedAccount.equals(account)){reset();DiagnosticLog.clear();}account=verifiedAccount;}
- static synchronized void documentChanged(){if(account==null)reset();}
+ static synchronized void scope(String verifiedAccount){if(!java.util.Objects.equals(verifiedAccount,account)){reset();DiagnosticLog.clear();}account=verifiedAccount;}
+ static synchronized void documentChanged(){if(account==null){reset();DiagnosticLog.clear();}}
+ static synchronized boolean authenticated(){return account!=null;}
+ static synchronized boolean applyAccount(String candidate){String valid=candidate!=null&&candidate.matches("[A-Za-z0-9_-]{1,128}")?candidate:null;boolean changed=!java.util.Objects.equals(valid,account);scope(valid);if(changed)DiagnosticLog.add("CORE",valid==null?"Account identity unavailable":"Account context established or changed");return valid!=null;}
  private static final ConversationIndex index=new ConversationIndex();
  static synchronized void reset(){account=null;seen.clear();overflow=false;index.clear();}
  static String date(String value){try{return OffsetDateTime.parse(value).toInstant().toString();}catch(java.time.DateTimeException e){return null;}}
@@ -60,14 +62,14 @@ final class ObservedEvent {
  return out;
  }
  static synchronized void logDialogs(JSONArray rows)throws JSONException{
- if(rows==null)return;for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject event=normalizeDialog(row);if(event!=null){JSONObject transition=index.observe(event);if(changed(event))DiagnosticLog.add("MSG",event.toString());if(transition!=null)DiagnosticLog.add("MSG",transition.toString());}}
+ if(rows==null)return;for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject event=normalizeDialog(row);if(event!=null){JSONObject transition=authenticated()?index.observe(event):null;if(changed(event))DiagnosticLog.add("MSG",event.toString());if(transition!=null)DiagnosticLog.add("MSG",transition.toString());}}
  }
  static synchronized void logRows(JSONArray rows,boolean appointment) throws JSONException {
  if(rows==null)return;
  for(int i=0;i<Math.min(100,rows.length());i++){
  JSONObject row=rows.optJSONObject(i);if(row==null)continue;JSONObject event=normalize(row,appointment);if(event==null)continue;
  
- index.observe(event);if(!changed(event))continue;
+ if(authenticated())index.observe(event);if(!changed(event))continue;
  String summary=event.optString("type")+" fields="+event.length();
  for(String field:new String[]{"direction","start","end","duration_seconds","status","client_name","provider_name","total_price","currency","conversation_id","listing_id","sender_name","timestamp"})if(event.has(field))summary+=" "+field+"="+event.optString(field);
  if(event.has("services"))summary+=" services="+event.optJSONArray("services").toString();
