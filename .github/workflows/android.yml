@@ -42,10 +42,11 @@ jobs:
           fi
           umask 077
           mkdir -p "$HOME/.android"
+          echo "SURF_SIGNING_KEYSTORE=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
           printf '%s' "$SURF_DEBUG_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
       - name: Build and lint
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
+        run: gradle --no-daemon --no-build-cache --rerun-tasks :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
       - name: Upload lint report
         if: always()
         uses: actions/upload-artifact@v5
