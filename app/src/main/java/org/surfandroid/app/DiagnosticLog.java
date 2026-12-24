@@ -20,7 +20,7 @@ final class DiagnosticLog {
  static synchronized String snapshot(String category){
  if("ALL".equals(category))return snapshot();
  StringBuilder out=new StringBuilder();
- for(String entry:entries){int pos=entry.indexOf(' ');if(pos>=0&&entry.startsWith("["+category+"] ",pos+1)){if(out.length()>0)out.append('\n');out.append(entry);}}
+ for(String entry:entries){int pos=entry.indexOf(' ');if(pos>=0&&(entry.startsWith("["+category+"] ",pos+1)||("EVENTS".equals(category)&&(entry.startsWith("[MSG] ",pos+1)||entry.startsWith("[APPT] ",pos+1)||entry.startsWith("[PREVIEW] ",pos+1)))||("STATUS".equals(category)&&(entry.startsWith("[CORE] ",pos+1)||entry.startsWith("[WEB] ",pos+1)||entry.startsWith("[WARN] ",pos+1)))||("DEBUG".equals(category)&&(entry.startsWith("[DOM] ",pos+1)||entry.startsWith("[WARN] ",pos+1))))){if(out.length()>0)out.append('\n');out.append(entry);}}
  return out.toString();
  }
  static synchronized void clear(){entries.clear();chars=0;dropped=0;revision++;}
