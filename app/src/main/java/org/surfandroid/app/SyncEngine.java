@@ -7,9 +7,9 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.*;
 final class SyncEngine {
  private final EventOutbox box;
- private volatile HttpsURLConnection active;
+ private final java.util.concurrent.atomic.AtomicReference<HttpsURLConnection> active=new java.util.concurrent.atomic.AtomicReference<>();
  private volatile long cancellation;
- void cancel(){cancellation++;HttpsURLConnection c=active;if(c!=null)c.disconnect();}
+ void cancel(){cancellation++;HttpsURLConnection c=active.getAndSet(null);if(c!=null)new Thread(c::disconnect,"surf-tls-cancel").start();}
  SyncEngine(EventOutbox box){this.box=box;}
  // Call from a single background worker, with a verified assignment and scoped credential.
  synchronized int send(URL endpoint,String assignedHost,String account,String token,long generation)throws IOException,JSONException{
@@ -25,13 +25,13 @@ final class SyncEngine {
  }
  if(sent.length()==0)return 0;
  HttpsURLConnection c=(HttpsURLConnection)endpoint.openConnection();
- active=c;
+ active.set(c);
  try{
- if(epoch!=cancellation||!ObservedEvent.matchesSession(account,generation))throw new IOException("Session changed");
+ if(Thread.currentThread().isInterrupted()||epoch!=cancellation||!ObservedEvent.matchesSession(account,generation))throw new IOException("Session changed");
  c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setRequestMethod("POST");c.setDoOutput(true);
  c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");
  byte[] data=request.toString().getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(data.length);
- if(epoch!=cancellation||!ObservedEvent.matchesSession(account,generation))throw new IOException("Session changed");
+ if(Thread.currentThread().isInterrupted()||epoch!=cancellation||!ObservedEvent.matchesSession(account,generation))throw new IOException("Session changed");
  try(OutputStream out=c.getOutputStream()){out.write(data);}
  int status=c.getResponseCode();
  if(status==401||status==403)return -status;
@@ -39,12 +39,12 @@ final class SyncEngine {
  if(status!=200){defer(account,sent,System.currentTimeMillis());return -status;}
  ByteArrayOutputStream bytes=new ByteArrayOutputStream();
  try(InputStream in=c.getInputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>262144)throw new IOException("Response too large");bytes.write(buf,0,n);}}
- if(epoch!=cancellation||!ObservedEvent.matchesSession(account,generation))throw new IOException("Session changed");
+ if(Thread.currentThread().isInterrupted()||epoch!=cancellation||!ObservedEvent.matchesSession(account,generation))throw new IOException("Session changed");
  JSONObject response=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
  Set<String> ack=acknowledged(response);int count=0;
  for(int i=0;i<sent.length();i++){JSONObject row=sent.getJSONObject(i);String key=row.getString("event_key");long seq=row.getLong("seq");if(ack.contains(key)){if(box.acknowledge(account,seq,key))count++;}else box.retry(account,seq,key,System.currentTimeMillis());}
  return count;
- }catch(IOException|JSONException e){defer(account,sent,System.currentTimeMillis());throw e;}finally{active=null;c.disconnect();}
+ }catch(IOException|JSONException e){defer(account,sent,System.currentTimeMillis());throw e;}finally{active.compareAndSet(c,null);c.disconnect();}
  }
  private void defer(String account,JSONArray sent,long now)throws JSONException{for(int i=0;i<sent.length();i++){JSONObject row=sent.getJSONObject(i);box.retry(account,row.getLong("seq"),row.getString("event_key"),now);}}
  static Set<String> acknowledged(JSONObject response)throws JSONException{
