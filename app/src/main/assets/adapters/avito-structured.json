@@ -1,5 +1,5 @@
 {
-  "revision": 3,
+  "revision": 4,
   "roots": [
     "",
     "success",
@@ -47,5 +47,15 @@
   "more": "hasMore",
   "schema_version": 1,
   "adapter_id": "avito",
-  "module": "structured"
+  "module": "structured",
+  "dialog_fields": {
+    "participant_name": "info.name",
+    "participant_id": "info.userId",
+    "last_message_id": "lastMessage.id",
+    "last_message": "lastMessage.body.text.text",
+    "listing_id": "context.item.id",
+    "listing_title": "context.item.title",
+    "sorting_timestamp": "sortingTimestamp",
+    "is_read": "isRead"
+  }
 }
