@@ -22,6 +22,9 @@ public final class BrowserSession {
  private static int generation;
  private static final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private static final Runnable timeout=()->{if(restoring)complete(null);else restore(null);};
+ private static long navigationId;
+ private static String pageKind(String url){String path=Uri.parse(url).getPath();if(path==null)return "other";if(path.startsWith("/profile/messenger"))return "messenger";if(path.startsWith("/service/booking"))return "booking";return "other";}
+ static boolean detached(){return web!=null&&web.getParent()==null;}
  static boolean busy(){return tasks.busy();}
  static boolean visit(Context c,String url){return executeLocal(c,url,"document.title",value->{});}
  // Only trusted in-process callers; no network command receiver.
@@ -93,8 +96,8 @@ public final class BrowserSession {
  return null;
  }
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!(taskUrl!=null&&!restoring?sameHost(r.getUrl().toString(),taskUrl):platform.allowsNavigation(r.getUrl()));}
- @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(v==web)observer.abandon();}
- @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();DiagnosticLog.add("WEB","Page loaded");if(v!=web)return;if(taskDone==null){if(!localFixture&&platform.allowsNavigation(Uri.parse(url))&&url.equals(v.getUrl()))observer.start(v);return;}
+ @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(v==web){navigationId++;if(BuildConfig.DEBUG)DiagnosticLog.add("ACTION","navigation.start id="+navigationId+" page="+pageKind(url)+" source="+(busy()?"scenario":"browser"));observer.abandon();}}
+ @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();DiagnosticLog.add("WEB","Page loaded");if(v!=web)return;if(BuildConfig.DEBUG)DiagnosticLog.add("ACTION","navigation.finish id="+navigationId+" page="+pageKind(url));if(taskDone==null){if(!localFixture&&platform.allowsNavigation(Uri.parse(url))&&url.equals(v.getUrl()))observer.start(v);return;}
  if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl())){v.scrollTo(scrollX,scrollY);complete(result);if(!localFixture&&taskDone==null&&platform.allowsNavigation(Uri.parse(url)))observer.start(v);}return;}
  if(!executing&&url.equals(taskUrl)&&url.equals(v.getUrl())){executing=true;runStep(v,generation);}}
  @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(v==web&&taskDone!=null&&request.isForMainFrame()&&request.getUrl().toString().equals(restoring?restoreUrl:taskUrl)){if(restoring)complete(null);else restore(null);}}
