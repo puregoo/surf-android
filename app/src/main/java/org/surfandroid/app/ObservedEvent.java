@@ -33,7 +33,7 @@ final class ObservedEvent {
  switch(value.trim().toLowerCase(Locale.ROOT)){
  case "confirmed":case "подтверждена":return "confirmed";
  case "pending":case "ожидает подтверждения":return "pending";
- case "cancelled_by_provider":case "отменена нами":return "cancelled_by_provider";
+ case "cancelled_by_provider":case "отменена вами":case "отменена нами":return "cancelled_by_provider";
  case "cancelled_by_client":case "отменена клиентом":return "cancelled_by_client";
  case "cancelled":case "canceled":case "отменена":return "cancelled";
  case "completed":case "завершена":return "completed";
