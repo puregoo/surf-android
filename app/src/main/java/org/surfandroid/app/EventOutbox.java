@@ -4,15 +4,32 @@ import android.database.Cursor;
 import android.database.sqlite.*;
 import org.json.*;
 final class EventOutbox extends SQLiteOpenHelper {
- EventOutbox(Context c){super(c,"surf-outbox.db",null,3);}
+ EventOutbox(Context c){super(c,"surf-outbox.db",null,4);}
  @Override public void onCreate(SQLiteDatabase db){
  db.execSQL("CREATE TABLE outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, event_key TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL, UNIQUE(account,event_key))");
  db.execSQL("CREATE INDEX outbox_account_seq ON outbox(account,seq)");
- createLedger(db);addRetry(db);
+ createLedger(db);addRetry(db);createRevisions(db);
  }
  private static void createLedger(SQLiteDatabase db){db.execSQL("CREATE TABLE delivered (account TEXT NOT NULL,event_key TEXT NOT NULL, acknowledged INTEGER NOT NULL, PRIMARY KEY(account,event_key))");}
- @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion){if(oldVersion<1||newVersion!=3)throw new IllegalStateException("Migration required");if(oldVersion==1)createLedger(db);if(oldVersion<3)addRetry(db);}
+ @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion){if(oldVersion<1||newVersion!=4)throw new IllegalStateException("Migration required");if(oldVersion==1)createLedger(db);if(oldVersion<3)addRetry(db);if(oldVersion<4)createRevisions(db);}
  private static void addRetry(SQLiteDatabase db){db.execSQL("ALTER TABLE outbox ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0");db.execSQL("ALTER TABLE outbox ADD COLUMN next_attempt INTEGER NOT NULL DEFAULT 0");}
+ private static void createRevisions(SQLiteDatabase db){db.execSQL("CREATE TABLE revisions (account TEXT NOT NULL, entity TEXT NOT NULL, fingerprint TEXT NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY(account,entity))");}
+ synchronized long observe(String account,String entity,String fingerprint,JSONObject payload)throws JSONException{
+ validate(account);SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{
+ long revision=0;
+ try(Cursor c=db.rawQuery("SELECT fingerprint,revision FROM revisions WHERE account=? AND entity=?",new String[]{account,entity})){if(c.moveToFirst()){if(fingerprint.equals(c.getString(0))){db.setTransactionSuccessful();return -1;}revision=c.getLong(1);}}
+ if(revision==Long.MAX_VALUE)throw new IllegalStateException("Revision exhausted");
+ revision++;
+ String key;
+ try{key=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(new JSONArray().put(entity).put(revision).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+ JSONObject copy=new JSONObject(payload.toString()).put("observation_revision",revision);
+ long seq=enqueue(account,key,copy);
+ if(seq<0)throw new IllegalStateException("Revision key collision");
+ ContentValues v=new ContentValues();v.put("account",account);v.put("entity",entity);v.put("fingerprint",fingerprint);v.put("revision",revision);
+ db.insertWithOnConflict("revisions",null,v,SQLiteDatabase.CONFLICT_REPLACE);
+ db.setTransactionSuccessful();return seq;
+ }finally{db.endTransaction();}
+ }
  private static void validate(String account){if(account==null||!account.matches("[A-Za-z0-9_-]{1,128}"))throw new IllegalArgumentException("Account required");}
  long enqueue(String account,String key,JSONObject payload){
  validate(account);if(key==null||key.isEmpty()||key.length()>256||payload==null)throw new IllegalArgumentException("Event required");
