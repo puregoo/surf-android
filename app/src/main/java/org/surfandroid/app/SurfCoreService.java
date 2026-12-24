@@ -8,6 +8,17 @@ public final class SurfCoreService extends Service {
  static boolean running;
  private PowerPolicyManager power;
  private VerifiedEventSink eventSink;
+ private SyncCoordinator sync;
+ private static byte[] readBounded(java.io.InputStream in,int max)throws java.io.IOException{java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>max)throw new java.io.IOException("Configuration too large");out.write(buf,0,n);}return out.toByteArray();}
+ private SyncCoordinator configuredSync(){
+ try(java.io.InputStream config=getAssets().open("sync-bootstrap.json");java.io.InputStream pub=getAssets().open("sync-bootstrap.der")){
+ byte[] raw=readBounded(config,16384),der=readBounded(pub,8192);if(raw.length>16384||der.length>8192)throw new java.io.IOException("Configuration too large");
+ org.json.JSONObject o=new org.json.JSONObject(new String(raw,java.nio.charset.StandardCharsets.UTF_8));
+ java.security.PublicKey key=java.security.KeyFactory.getInstance("RSA").generatePublic(new java.security.spec.X509EncodedKeySpec(der));
+ return new SyncCoordinator(this,new BootstrapClient(this,new java.net.URL(o.getString("endpoint")),key));
+ }catch(Exception e){DiagnosticLog.add("CORE","Sync disabled: trusted bootstrap configuration unavailable");return null;}
+ }
+ private final Runnable syncTick=new Runnable(){public void run(){if(!running||sync==null)return;sync.session(ObservedEvent.verifiedAccount(),ObservedEvent.generation());h.postDelayed(this,1000);}};
  private final Handler h=new Handler(Looper.getMainLooper());
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
@@ -17,7 +28,7 @@ public final class SurfCoreService extends Service {
  if(p.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(SurfCoreService.this),ok->{power.release();BrowserSession.health=ok?"JS OK":"JS timeout/error";notifyState();});
  h.postDelayed(this,p.interval()*1000L);
  }};
- @Override public void onCreate(){super.onCreate();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
+ @Override public void onCreate(){super.onCreate();sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
  private Notification notification(){
  PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,SurfCoreService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -28,8 +39,8 @@ public final class SurfCoreService extends Service {
  ProfileManager p=new ProfileManager(this);
  if(intent!=null&&STOP.equals(intent.getAction())){p.save(false,p.heartbeat(),p.recovery(),p.interval());stopSelf();return START_NOT_STICKY;}
  if(!p.active()){stopSelf();return START_NOT_STICKY;}
- running=true;startForeground(1,notification());BrowserSession.get(this);h.removeCallbacks(tick);h.post(tick);return START_STICKY;
+ running=true;startForeground(1,notification());BrowserSession.get(this);h.removeCallbacks(tick);h.post(tick);h.removeCallbacks(syncTick);h.post(syncTick);return START_STICKY;
  }
- @Override public void onDestroy(){running=false;ObservedEvent.setSink(null);if(eventSink!=null)eventSink.close();power.release();h.removeCallbacksAndMessages(null);monitor.cancel();BrowserSession.releaseIfDetached();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){running=false;if(sync!=null)sync.close();ObservedEvent.setSink(null);if(eventSink!=null)eventSink.close();power.release();h.removeCallbacksAndMessages(null);monitor.cancel();BrowserSession.releaseIfDetached();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }
