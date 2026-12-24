@@ -2,48 +2,14 @@
   "schema_version": 1,
   "adapter_id": "avito",
   "module": "dialogs",
-  "revision": 2,
+  "revision": 3,
   "selectors": [
-    "[data-conversation-id][data-dialog-row]",
     "a > div[data-id][data-marker][data-read]"
   ],
   "fields": {
     "id": [
       {
-        "attribute": "data-conversation-id"
-      },
-      {
         "attribute": "data-id"
-      }
-    ],
-    "listing-id": [
-      {
-        "attribute": "data-listing-id"
-      }
-    ],
-    "listing-title": [
-      {
-        "attribute": "data-listing-title"
-      }
-    ],
-    "participant-name": [
-      {
-        "attribute": "data-participant-name"
-      }
-    ],
-    "unread-count": [
-      {
-        "attribute": "data-unread-count"
-      }
-    ],
-    "last-message": [
-      {
-        "attribute": "data-last-message"
-      }
-    ],
-    "timestamp": [
-      {
-        "attribute": "data-timestamp"
       }
     ],
     "read-state": [
