@@ -20,17 +20,12 @@ public final class SurfCoreService extends Service {
  }
  private final Handler h=new Handler(Looper.getMainLooper());
  private long nextCollection;
- private static boolean dialogsPending,bookingPending;
- static void unreadChanged(){dialogsPending=true;}
- static void newBooking(){bookingPending=true;}
+ private CollectionExecutor collector;
+ static void unreadChanged(){}
+ static void newBooking(){}
  private void collect(){
- if(!BrowserSession.detached()||BrowserSession.busy())return;
- long now=SystemClock.elapsedRealtime();if(now<nextCollection||(!dialogsPending&&!bookingPending))return;
- nextCollection=now+15000;
- if(!ObservedEvent.authenticated()){if(BuildConfig.DEBUG)DomInspector.inspect(BrowserSession.get(this));return;}
- boolean booking=!dialogsPending&&bookingPending;
- String target=booking?"https://www.avito.ru/service/booking":"https://www.avito.ru/profile/messenger";
- BrowserSession.executeLocal(this,target,"new Promise(resolve=>setTimeout(()=>resolve({ready:document.readyState}),5000))",value->{DiagnosticLog.add("CORE",value==null?"Collection probe failed":"Collection probe completed");});
+ long now=SystemClock.elapsedRealtime();if(now<nextCollection)return;
+ nextCollection=now+15000;collector.tick();
  }
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
@@ -41,7 +36,7 @@ public final class SurfCoreService extends Service {
  collect();
  h.postDelayed(this,p.interval()*1000L);
  }};
- @Override public void onCreate(){super.onCreate();ResearchLog.init(this);sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
+ @Override public void onCreate(){super.onCreate();ResearchLog.init(this);collector=new CollectionExecutor(this);sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
  private Notification notification(){
  PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,SurfCoreService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
