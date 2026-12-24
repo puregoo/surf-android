@@ -16,7 +16,7 @@ final class ResearchLog {
  }
  static void export(Context c,android.net.Uri uri)throws IOException{ synchronized(ResearchStore.class){ synchronized(ResearchLog.class){
  if(file==null||!file.exists())throw new IOException("No research data");
- try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("No output stream");try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out)){zip.putNextEntry(new java.util.zip.ZipEntry("research.jsonl"));synchronized(ResearchLog.class){try(InputStream in=new FileInputStream(file)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}}zip.closeEntry();zip.putNextEntry(new java.util.zip.ZipEntry("surf.sqlite"));ResearchStore.snapshot(c,zip);zip.closeEntry();}}
+ try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("No output stream");try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out)){zip.putNextEntry(new java.util.zip.ZipEntry("research.jsonl"));synchronized(ResearchLog.class){try(InputStream in=new FileInputStream(file)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}}zip.closeEntry();zip.putNextEntry(new java.util.zip.ZipEntry("surf.sqlite"));ResearchStore.snapshot(c,zip);zip.closeEntry();CollectionScheduler.export(c,zip);}}
  }
  }}
  static synchronized void clear(){if(file!=null)file.delete();}
