@@ -9,6 +9,24 @@ import java.security.*;
 import java.nio.charset.StandardCharsets;
 import android.util.Base64;
 public class HttpsTransportTest {
+ @Test public void untrustedCertificateRetainsOutbox()throws Exception{
+ android.content.Context context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+ String account="fixture-"+java.util.UUID.randomUUID(),db=account+".db";
+ HeldCertificate serverCert=new HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("localhost").build();
+ HeldCertificate other=new HeldCertificate.Builder().commonName("other").build();
+ HandshakeCertificates serverTls=new HandshakeCertificates.Builder().heldCertificate(serverCert).build();
+ HandshakeCertificates clientTls=new HandshakeCertificates.Builder().addTrustedCertificate(other.certificate()).build();
+ try(MockWebServer server=new MockWebServer();EventOutbox box=new EventOutbox(context,db)){
+ server.useHttps(serverTls.sslSocketFactory(),false);server.start();
+ ObservedEvent.scope(account);box.enqueue(account,"fixture-key",new JSONObject().put("type","fixture"));
+ URL endpoint=new URL("https://localhost:"+server.getPort()+"/api/v1/events/batch");
+ try{new SyncEngine(box,clientTls.sslSocketFactory()).send(endpoint,"localhost",account,"data-fixture",ObservedEvent.generation());fail("Untrusted certificate accepted");}
+ catch(javax.net.ssl.SSLException expected){}
+ assertEquals(0,server.getRequestCount());
+ try(android.database.Cursor cursor=box.getReadableDatabase().rawQuery("SELECT count(*) FROM outbox WHERE account=?",new String[]{account})){assertTrue(cursor.moveToFirst());assertEquals(1,cursor.getInt(0));}
+ }finally{ObservedEvent.reset();context.deleteDatabase(db);}
+ }
+
  @Test public void signedBootstrapAndBatch()throws Exception{
  android.content.Context context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
  String account="fixture-"+java.util.UUID.randomUUID(),db=account+".db";
