@@ -2,10 +2,11 @@
   "schema_version": 1,
   "adapter_id": "avito",
   "module": "appointments",
-  "revision": 2,
+  "revision": 3,
   "selectors": [
     "[data-appointment-id]",
-    "[data-marker='appointment']"
+    "[data-marker='appointment']",
+    "booking-calendar-mfe-mobiletransactionsapp [data-marker=\"card-cell\"]"
   ],
   "fields": {
     "id": [
@@ -69,6 +70,11 @@
     "listing-id": [
       {
         "attribute": "data-listing-id"
+      }
+    ],
+    "text": [
+      {
+        "text": true
       }
     ]
   },
