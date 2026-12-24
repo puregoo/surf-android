@@ -38,7 +38,7 @@ final class BootstrapClient {
  JSONObject envelope=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
  String payload=envelope.getString("payload");ServerAssignment assignment=ServerAssignment.verify(payload,Base64.decode(envelope.getString("signature"),Base64.DEFAULT),key,account,System.currentTimeMillis());
  JSONObject signed=new JSONObject(payload);if(!nonce.equals(signed.getString("nonce")))throw new GeneralSecurityException("Assignment nonce mismatch");
- long version=signed.getLong("assignment_version");String scope=endpoint.getHost().toLowerCase(java.util.Locale.ROOT)+"@"+account;
+ Object rawVersion=signed.get("assignment_version");if(!(rawVersion instanceof Integer)&&!(rawVersion instanceof Long))throw new GeneralSecurityException("Invalid assignment version");long version=((Number)rawVersion).longValue();String scope=endpoint.getHost().toLowerCase(java.util.Locale.ROOT)+"@"+account;
  synchronized(LOCK){if(version<=0||version<versions.getLong(scope,0))throw new GeneralSecurityException("Assignment rollback");if(version==versions.getLong(scope,0)&&!assignment.endpoint.toExternalForm().equals(versions.getString(scope+".endpoint",assignment.endpoint.toExternalForm())))throw new GeneralSecurityException("Conflicting assignment");if(!versions.edit().putLong(scope,version).putString(scope+".endpoint",assignment.endpoint.toExternalForm()).commit())throw new IOException("Assignment persistence failed");}
  return assignment;
  }finally{active.compareAndSet(c,null);c.disconnect();}
