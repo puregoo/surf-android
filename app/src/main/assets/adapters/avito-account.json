@@ -2,15 +2,16 @@
   "schema_version": 1,
   "adapter_id": "avito",
   "module": "account",
-  "revision": 1,
+  "revision": 2,
   "selectors": [
-    "[data-surf-account-state='authenticated'][data-account-id]"
+    ":not(*)"
   ],
   "fields": {
     "id": [
       {
-        "attribute": "data-account-id"
+        "text": true
       }
     ]
-  }
+  },
+  "evidence": "Disabled pending verified account identity"
 }
