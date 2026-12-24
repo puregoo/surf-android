@@ -18,7 +18,8 @@ final class DomObserver {
  private String lastQuality;
  private final java.util.LinkedHashSet<String> previews=new java.util.LinkedHashSet<>();
  private String previewAccount;
- private boolean preview(String kind,String body){if(body.isEmpty())return false;String key=kind+"\n"+web.getUrl()+"\n"+body; if(!previews.add(key))return false;if(previews.size()>512)previews.remove(previews.iterator().next());return true;}
+ private boolean preview(String kind,String body){if(body.isEmpty())return false;String key=kind+"\n"+web.getUrl()+"\n"+digest(body); if(!previews.add(key))return false;if(previews.size()>512)previews.remove(previews.iterator().next());return true;}
+ private static String digest(String body){try{return android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  void clearPreviews(){previews.clear();previewAccount=null;}
  private static final String KEY="__surfDomObserver";
  static String installScript(){
@@ -28,7 +29,7 @@ final class DomObserver {
  }
  void start(WebView v){stop();try{store=new AdapterStore(v.getContext(),AdapterUpdates.trustedKey(v.getContext()));long loadedEpoch=AdapterUpdates.epoch();JSONObject m=store.load("messaging"),a=store.load("appointments"),d=store.load("dialogs"),account=store.load("account");dialogRevision=d.getInt("revision");dialogFailures=0;messageRevision=m.getInt("revision");appointmentRevision=a.getInt("revision");messageFailures=appointmentFailures=0;more=false;lastQuality=null;epoch=loadedEpoch;activeScript=AdapterRuntime.script(m,a,d,account);DiagnosticLog.add("CORE","Adapters: messaging r"+messageRevision+", appointments r"+appointmentRevision+", dialogs r"+dialogRevision+", account r"+account.getInt("revision"));AdapterUpdates.check(v.getContext());}catch(Exception e){DiagnosticLog.add("WARN","Invalid adapter package");return;}web=v;int token=generation;arm(v,token);v.evaluateJavascript(installScript(),raw->{if(token!=generation)return;disarm();if("true".equals(raw)){DiagnosticLog.add("DOM","Observer installed");schedule(token);}else {DiagnosticLog.add("WARN","Observer installation failed");handler.postDelayed(()->{if(token==generation&&web==v)start(v);},5000); }});}
  void stop(){generation++;handler.removeCallbacksAndMessages(null);WebView old=web;web=null;if(old!=null)old.evaluateJavascript("(()=>{const s=window."+KEY+";if(s){s.observer.disconnect();delete window."+KEY+"}})()",null);}
- void abandon(){ObservedEvent.documentChanged();generation++;handler.removeCallbacksAndMessages(null);web=null;}
+ void abandon(){clearPreviews();ObservedEvent.documentChanged();generation++;handler.removeCallbacksAndMessages(null);web=null;}
  private boolean quality(JSONObject q,boolean appointment)throws Exception{
  if(q==null)return false;
  String module=appointment?"appointments":"messaging";
