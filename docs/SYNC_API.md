@@ -1,0 +1,5 @@
+# Surf sync API v1 (draft)
+
+POST /api/v1/events/batch over HTTPS, authenticated device credential. Server derives tenant and device from credential and checks account assignment. Request: {schema_version:1, account_id:string, events:[{event_key:string,payload:object}]}. Max 100 events and 1 MiB UTF-8 request. Event keys identify immutable observations, not entities. Server atomically persists event and unique (tenant, platform, account, event_key) constraint. Same key and different payload is a conflict, never silently acknowledged.
+
+Response: {accepted:[event_key], duplicates:[event_key], rejected:[{event_key,code}]}. Acknowledge only keys in the submitted batch explicitly accepted or identical duplicates. Missing keys remain queued. Retry network failures, 408, 429 and 5xx with bounded exponential delay and Retry-After. Stop on 401/403 pending reauthorization; retain permanent failures for operator review. No cookies or Avito credentials in payload. Server deduplication must outlive local ledger eviction. No live endpoint or credentials provisioned yet.
