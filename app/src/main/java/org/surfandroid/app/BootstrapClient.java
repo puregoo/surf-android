@@ -12,6 +12,9 @@ final class BootstrapClient {
  private final SharedPreferences versions;
  private final URL endpoint;
  private final PublicKey key;
+ private volatile HttpsURLConnection active;
+ void cancel(){HttpsURLConnection c=active;if(c!=null)c.disconnect();}
+ String host(){return endpoint.getHost();}
  BootstrapClient(Context c,URL endpoint,PublicKey key){
  if(key==null||!"https".equals(endpoint.getProtocol())||endpoint.getHost().isEmpty()||endpoint.getUserInfo()!=null||endpoint.getQuery()!=null||endpoint.getRef()!=null||(endpoint.getPort()!=-1&&endpoint.getPort()!=443)||!"/api/v1/device/assignment".equals(endpoint.getPath()))throw new IllegalArgumentException("Invalid bootstrap configuration");
  this.endpoint=endpoint;this.key=key;versions=c.getSharedPreferences("surf_assignment_versions",Context.MODE_PRIVATE);
@@ -21,7 +24,9 @@ final class BootstrapClient {
  byte[] random=new byte[32];new SecureRandom().nextBytes(random);String nonce=Base64.encodeToString(random,Base64.NO_WRAP);
  byte[] body=new JSONObject().put("account_id",account).put("nonce",nonce).toString().getBytes(StandardCharsets.UTF_8);
  HttpsURLConnection c=(HttpsURLConnection)endpoint.openConnection();
+ active=c;
  try{
+ if(Thread.currentThread().isInterrupted())throw new IOException("Cancelled");
  c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(body.length);
  try(OutputStream out=c.getOutputStream()){out.write(body);}
  if(c.getResponseCode()!=200)throw new IOException("Bootstrap rejected");
@@ -30,8 +35,8 @@ final class BootstrapClient {
  String payload=envelope.getString("payload");ServerAssignment assignment=ServerAssignment.verify(payload,Base64.decode(envelope.getString("signature"),Base64.DEFAULT),key,account,System.currentTimeMillis());
  JSONObject signed=new JSONObject(payload);if(!nonce.equals(signed.getString("nonce")))throw new GeneralSecurityException("Assignment nonce mismatch");
  long version=signed.getLong("assignment_version");String scope=endpoint.getHost().toLowerCase(java.util.Locale.ROOT)+"@"+account;
- synchronized(LOCK){if(version<=0||version<versions.getLong(scope,0))throw new GeneralSecurityException("Assignment rollback");if(!versions.edit().putLong(scope,version).commit())throw new IOException("Assignment persistence failed");}
+ synchronized(LOCK){if(version<=0||version<versions.getLong(scope,0))throw new GeneralSecurityException("Assignment rollback");if(version==versions.getLong(scope,0)&&!assignment.endpoint.toExternalForm().equals(versions.getString(scope+".endpoint",assignment.endpoint.toExternalForm())))throw new GeneralSecurityException("Conflicting assignment");if(!versions.edit().putLong(scope,version).putString(scope+".endpoint",assignment.endpoint.toExternalForm()).commit())throw new IOException("Assignment persistence failed");}
  return assignment;
- }finally{c.disconnect();}
+ }finally{active=null;c.disconnect();}
  }
 }
