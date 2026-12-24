@@ -19,12 +19,20 @@ public final class SurfCoreService extends Service {
  }catch(Exception e){DiagnosticLog.add("CORE","Sync disabled: trusted bootstrap configuration unavailable");return null;}
  }
  private final Handler h=new Handler(Looper.getMainLooper());
+ private long nextCollection;
+ private void collect(){
+ if(!BrowserSession.detached()||BrowserSession.busy()||!ObservedEvent.authenticated())return;
+ long now=SystemClock.elapsedRealtime();if(now<nextCollection)return;
+ nextCollection=now+300000;
+ BrowserSession.executeLocal(this,"https://www.avito.ru/profile/messenger","({ready:document.readyState,dialogs:document.querySelectorAll('a > div[data-id][data-marker][data-read]').length})",value->DiagnosticLog.add("CORE",value==null?"Collection probe failed":"Collection probe completed"));
+ }
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
  if(!running)return;
  ProfileManager p=new ProfileManager(SurfCoreService.this);
  power.apply(p.wakeLock()&&p.heartbeat()&&!BrowserSession.busy());
  if(p.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(SurfCoreService.this),ok->{power.release();BrowserSession.health=ok?"JS OK":"JS timeout/error";notifyState();});
+ collect();
  h.postDelayed(this,p.interval()*1000L);
  }};
  @Override public void onCreate(){super.onCreate();sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
