@@ -14,6 +14,7 @@ final class StructuredPageSession {
  }
  String accept(String raw)throws JSONException{
  if(ended||pages>=32||raw==null||raw.length()>1048576)throw new JSONException("Page budget or state");
+ if(!ObservedEvent.matchesSession(account,generation)){ended=true;throw new JSONException("Stale or unverified session");}
  JSONObject page=runtime.parse(new JSONObject(raw),kind,channel);
  String next=page.isNull("cursor")?null:page.optString("cursor",null);
  if(!Boolean.FALSE.equals(page.opt("has_more"))&&next!=null&&cursors.contains(next)){ended=true;DiagnosticLog.add("DOM","Structured scan incomplete: repeated cursor");return null;}
