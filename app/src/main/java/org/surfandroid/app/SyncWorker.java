@@ -7,11 +7,14 @@ final class SyncWorker implements AutoCloseable {
  private final DeviceCredentialStore credentials;
  private ScheduledFuture<?> task;
  SyncWorker(SyncEngine engine,DeviceCredentialStore credentials){this.engine=engine;this.credentials=credentials;}
- synchronized void start(URL endpoint,String assignedHost,String account){
+ synchronized void start(ServerAssignment assignment){
+ URL endpoint=assignment.endpoint;String assignedHost=assignment.host,account=assignment.account;
  stop();
  task=executor.scheduleWithFixedDelay(()->{
  try{
+ if(System.currentTimeMillis()>=assignment.expires||!account.equals(ObservedEvent.verifiedAccount()))return;
  String token=credentials.load(account,assignedHost);if(token==null)return;
+ if(!account.equals(ObservedEvent.verifiedAccount()))return;
  int result=engine.send(endpoint,assignedHost,account,token);
  if(result==-401||result==-403){credentials.revoke(account,assignedHost);DiagnosticLog.add("WARN","Sync authorization required");}
  }catch(Exception e){DiagnosticLog.add("WARN","Sync attempt failed: "+e.getClass().getSimpleName());}
