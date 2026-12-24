@@ -83,7 +83,13 @@ jobs:
             device-memory.txt
           if-no-files-found: ignore
       - name: Verify APK signature
-        run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk'
+        run: |
+          set -euo pipefail
+          expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | tee apk-signature.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' apk-signature.txt)
+          echo "Expected certificate SHA-256: $expected"
+          test "$expected" = "$actual" || { echo "::error::APK signing certificate mismatch"; exit 1; }
       - uses: actions/upload-artifact@v5
         with:
           name: surf-android-0.1.7-debug
