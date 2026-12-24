@@ -4,7 +4,8 @@ import android.database.Cursor;
 import android.database.sqlite.*;
 import org.json.*;
 final class EventOutbox extends SQLiteOpenHelper {
- EventOutbox(Context c){super(c,"surf-outbox.db",null,4);}
+ EventOutbox(Context c){this(c,"surf-outbox.db");}
+ EventOutbox(Context c,String name){super(c,name,null,4);}
  @Override public void onCreate(SQLiteDatabase db){
  db.execSQL("CREATE TABLE outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, event_key TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL, UNIQUE(account,event_key))");
  db.execSQL("CREATE INDEX outbox_account_seq ON outbox(account,seq)");
@@ -26,7 +27,7 @@ final class EventOutbox extends SQLiteOpenHelper {
  long seq=enqueue(account,key,copy);
  if(seq<0)throw new IllegalStateException("Revision key collision");
  ContentValues v=new ContentValues();v.put("account",account);v.put("entity",entity);v.put("fingerprint",fingerprint);v.put("revision",revision);
- db.insertWithOnConflict("revisions",null,v,SQLiteDatabase.CONFLICT_REPLACE);
+ if(db.insertWithOnConflict("revisions",null,v,SQLiteDatabase.CONFLICT_REPLACE)<0)throw new IllegalStateException("Revision persistence failed");
  db.setTransactionSuccessful();return seq;
  }finally{db.endTransaction();}
  }
