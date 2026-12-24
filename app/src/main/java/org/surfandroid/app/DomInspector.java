@@ -8,6 +8,6 @@ final class DomInspector {
  static void inspect(WebView web){
  String url=web.getUrl();if(url==null||!new AvitoAdapter().allowsNavigation(android.net.Uri.parse(url))||BrowserSession.busy())return;
  web.evaluateJavascript(script(),raw->{if(!url.equals(web.getUrl())||BrowserSession.busy())return;
- try{JSONObject data=new JSONObject(raw);ResearchLog.add("RESEARCH",data.toString());JSONObject patterns=data.getJSONObject("patterns");DiagnosticLog.add("DOM","Inspector scanned "+data.optInt("scanned")+" nodes; truncated="+data.optBoolean("truncated")+"; tags="+data.optJSONObject("tags"));java.util.Iterator<String> keys=patterns.keys();while(keys.hasNext()){String key=keys.next();DiagnosticLog.add("DOM",key+" count="+patterns.optInt(key));}}catch(JSONException e){DiagnosticLog.add("WARN","DOM inspection failed");}});
+ try{JSONObject data=new JSONObject(raw);data.put("page_kind",url.contains("/profile/messenger")?"messenger":url.contains("/service/booking")?"booking":"other");ResearchLog.add("RESEARCH",data.toString());JSONObject patterns=data.getJSONObject("patterns");DiagnosticLog.add("DOM","Inspector scanned "+data.optInt("scanned")+" nodes; truncated="+data.optBoolean("truncated")+"; tags="+data.optJSONObject("tags"));java.util.Iterator<String> keys=patterns.keys();while(keys.hasNext()){String key=keys.next();DiagnosticLog.add("DOM",key+" count="+patterns.optInt(key));}}catch(JSONException e){DiagnosticLog.add("WARN","DOM inspection failed");}});
  }
 }
