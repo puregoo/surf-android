@@ -1,0 +1,24 @@
+package org.surfandroid.app;
+import android.content.Context;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+final class ResearchLog {
+ private static File file;
+ private static final long LIMIT=8*1024*1024;
+ static synchronized void init(Context c){if(BuildConfig.DEBUG)file=new File(c.getFilesDir(),"surf-research.jsonl");}
+ static synchronized void add(String category,String message){
+ if(file==null||!("ACTION".equals(category)||"RESEARCH".equals(category)))return;
+ try{
+ byte[] bytes=(new org.json.JSONObject().put("time_ms",System.currentTimeMillis()).put("category",category).put("detail",message).toString()+"\n").getBytes(StandardCharsets.UTF_8);
+ if(file.length()+bytes.length>LIMIT)return;
+ try(FileOutputStream out=new FileOutputStream(file,true)){out.write(bytes);}
+ }catch(Exception e){android.util.Log.w("SurfResearch","Research write failed");}
+ }
+ static synchronized void export(Context c,android.net.Uri uri)throws IOException{
+ if(file==null||!file.exists())throw new IOException("No research data");
+ try(InputStream in=new FileInputStream(file);OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){
+ if(out==null)throw new IOException("No output stream");byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+ }
+ }
+ static synchronized void clear(){if(file!=null)file.delete();}
+}
