@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 2,
   "roots": [
     "",
     "success",
@@ -34,8 +34,14 @@
     "counter"
   ],
   "cursor": [
-    "cursor",
-    "nextCursor"
+    "nextCursor",
+    "next_cursor",
+    "cursorNext",
+    "cursor_next",
+    "pagination.nextCursor",
+    "pagination.next_cursor",
+    "pageInfo.endCursor",
+    "page_info.end_cursor"
   ],
   "more": "hasMore",
   "schema_version": 1,
