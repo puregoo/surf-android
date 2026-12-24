@@ -28,6 +28,7 @@ final class ResearchStore {
  for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);db.execSQL("INSERT OR REPLACE INTO observation_objects VALUES(?,?,?,?)",new Object[]{id,endpoint,row.getString("id"),row.toString()});db.execSQL("INSERT OR REPLACE INTO "+(endpoint.equals("/api/2/serviceBooking/orders")?"appointments":"dialogs")+" VALUES(?,?,?)",new Object[]{row.getString("id"),id,row.toString()});}
  db.setTransactionSuccessful();
  }finally{db.endTransaction();}
+ if(endpoint.equals("/web/2/messenger/getChannels")&&rejected==0)CollectionExecutor.observedDialogs(c,rows);
  ResearchLog.add("RESEARCH",event.put("capture_id",id).put("accepted",rows.length()).put("rejected",rejected).toString());
  }
  static synchronized void snapshot(Context c,java.io.OutputStream out)throws java.io.IOException{
