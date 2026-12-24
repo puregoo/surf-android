@@ -12,8 +12,8 @@ final class BootstrapClient {
  private final SharedPreferences versions;
  private final URL endpoint;
  private final PublicKey key;
- private volatile HttpsURLConnection active;
- void cancel(){HttpsURLConnection c=active;if(c!=null)c.disconnect();}
+ private final java.util.concurrent.atomic.AtomicReference<HttpsURLConnection> active=new java.util.concurrent.atomic.AtomicReference<>();
+ void cancel(){HttpsURLConnection c=active.getAndSet(null);if(c!=null)new Thread(c::disconnect,"surf-tls-cancel").start();}
  String host(){return endpoint.getHost();}
  BootstrapClient(Context c,URL endpoint,PublicKey key){
  if(key==null||!"https".equals(endpoint.getProtocol())||endpoint.getHost().isEmpty()||endpoint.getUserInfo()!=null||endpoint.getQuery()!=null||endpoint.getRef()!=null||(endpoint.getPort()!=-1&&endpoint.getPort()!=443)||!"/api/v1/device/assignment".equals(endpoint.getPath()))throw new IllegalArgumentException("Invalid bootstrap configuration");
@@ -24,19 +24,20 @@ final class BootstrapClient {
  byte[] random=new byte[32];new SecureRandom().nextBytes(random);String nonce=Base64.encodeToString(random,Base64.NO_WRAP);
  byte[] body=new JSONObject().put("account_id",account).put("nonce",nonce).toString().getBytes(StandardCharsets.UTF_8);
  HttpsURLConnection c=(HttpsURLConnection)endpoint.openConnection();
- active=c;
+ active.set(c);
  try{
  if(Thread.currentThread().isInterrupted())throw new IOException("Cancelled");
  c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(body.length);
  try(OutputStream out=c.getOutputStream()){out.write(body);}
  if(c.getResponseCode()!=200)throw new IOException("Bootstrap rejected");
  ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>32768)throw new IOException("Bootstrap response too large");bytes.write(buf,0,n);}}
+ if(Thread.currentThread().isInterrupted())throw new IOException("Cancelled");
  JSONObject envelope=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
  String payload=envelope.getString("payload");ServerAssignment assignment=ServerAssignment.verify(payload,Base64.decode(envelope.getString("signature"),Base64.DEFAULT),key,account,System.currentTimeMillis());
  JSONObject signed=new JSONObject(payload);if(!nonce.equals(signed.getString("nonce")))throw new GeneralSecurityException("Assignment nonce mismatch");
  long version=signed.getLong("assignment_version");String scope=endpoint.getHost().toLowerCase(java.util.Locale.ROOT)+"@"+account;
  synchronized(LOCK){if(version<=0||version<versions.getLong(scope,0))throw new GeneralSecurityException("Assignment rollback");if(version==versions.getLong(scope,0)&&!assignment.endpoint.toExternalForm().equals(versions.getString(scope+".endpoint",assignment.endpoint.toExternalForm())))throw new GeneralSecurityException("Conflicting assignment");if(!versions.edit().putLong(scope,version).putString(scope+".endpoint",assignment.endpoint.toExternalForm()).commit())throw new IOException("Assignment persistence failed");}
  return assignment;
- }finally{active=null;c.disconnect();}
+ }finally{active.compareAndSet(c,null);c.disconnect();}
  }
 }
