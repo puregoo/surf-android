@@ -20,12 +20,14 @@ public final class SurfCoreService extends Service {
  }
  private final Handler h=new Handler(Looper.getMainLooper());
  private long nextCollection;
+ private boolean bookingNext;
  private void collect(){
  if(!BrowserSession.detached()||BrowserSession.busy())return;
  long now=SystemClock.elapsedRealtime();if(now<nextCollection)return;
  nextCollection=now+300000;
  if(!ObservedEvent.authenticated()){if(BuildConfig.DEBUG)DomInspector.inspect(BrowserSession.get(this));return;}
- BrowserSession.executeLocal(this,"https://www.avito.ru/profile/messenger","({ready:document.readyState,dialogs:document.querySelectorAll('a > div[data-id][data-marker][data-read]').length})",value->DiagnosticLog.add("CORE",value==null?"Collection probe failed":"Collection probe completed"));
+ String target=bookingNext?"https://www.avito.ru/service/booking":"https://www.avito.ru/profile/messenger";bookingNext=!bookingNext;
+ BrowserSession.executeLocal(this,target,"new Promise(resolve=>setTimeout(()=>resolve({ready:document.readyState}),5000))",value->DiagnosticLog.add("CORE",value==null?"Collection probe failed":"Collection probe completed"));
  }
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
