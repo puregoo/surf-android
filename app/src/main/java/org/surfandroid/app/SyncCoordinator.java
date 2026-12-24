@@ -24,9 +24,10 @@ final class SyncCoordinator implements AutoCloseable {
  if(!ObservedEvent.matchesSession(verified,token))return;
  String credential=credentials.load(verified,bootstrap.host());if(credential==null)return;
  ServerAssignment assignment=bootstrap.fetch(verified,credential);
- synchronized(this){if(!closed&&generation==token&&verified.equals(account)&&ObservedEvent.matchesSession(verified,token))worker.start(assignment);}
+ if(!ObservedEvent.matchesSession(verified,token))return;
+ synchronized(this){if(!closed&&generation==token&&verified.equals(account))worker.start(assignment,token);}
  }catch(Exception e){if(!Thread.currentThread().isInterrupted())DiagnosticLog.add("WARN","Bootstrap unavailable: "+e.getClass().getSimpleName());}
  },0,300,TimeUnit.SECONDS);
  }
- @Override public synchronized void close(){closed=true;if(task!=null)task.cancel(true);bootstrap.cancel();worker.close();executor.shutdownNow();}
+ @Override public synchronized void close(){closed=true;if(task!=null)task.cancel(true);bootstrap.cancel();worker.close();executor.shutdownNow();new Thread(()->{try{while(!executor.awaitTermination(1,TimeUnit.SECONDS)){}worker.awaitStopped();box.close();}catch(InterruptedException e){Thread.currentThread().interrupt();}},"surf-sync-close").start();}
 }
