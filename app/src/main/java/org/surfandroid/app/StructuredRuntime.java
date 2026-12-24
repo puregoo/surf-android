@@ -20,6 +20,7 @@ final class StructuredRuntime {
  for(int i=0;i<roots.length();i++){String p=roots.getString(i);Object o=p.isEmpty()?payload:at(payload,p);if(o instanceof JSONObject&&((JSONObject)o).optJSONArray(field)!=null)return (JSONObject)o;}
  throw new JSONException("Unknown response shape");
  }
+ private Object pageMore(JSONObject o)throws JSONException{for(String path:new String[]{rules.getString("more"),"has_more","pagination.hasMore","pagination.has_more","pageInfo.hasNextPage","page_info.has_next_page"}){Object v=at(o,path);if(v instanceof Boolean)return v;}return null;}
  private static String str(Object v){return v instanceof String&&!((String)v).isEmpty()?(String)v:null;}
  private static String identifier(Object v){if(v instanceof Integer||v instanceof Long)return v.toString();return str(v);}
  private static boolean channel(String s){return s!=null&&s.matches("(u2i|u2u)-[A-Za-z0-9_-]{1,128}");}
@@ -41,7 +42,7 @@ final class StructuredRuntime {
  }else{if(!"TOTAL".equals(row.optString("counterType"))||count(row.opt("count"))==null){rejected++;continue;}n.put("unread_count",count(row.opt("count")));}
  out.put(n);
  }
- Object more=r.opt(rules.getString("more"));if(!(more instanceof Boolean))more=payload.opt(rules.getString("more"));
+ Object more=pageMore(r);if(!(more instanceof Boolean))more=pageMore(payload);
  String cursor=str(first(r,"cursor"));if(cursor==null)cursor=str(first(payload,"cursor"));
  return new JSONObject().put("rows",out).put("rejected",rejected).put("has_more",more instanceof Boolean?more:JSONObject.NULL).put("cursor",cursor==null?JSONObject.NULL:cursor);
  }
