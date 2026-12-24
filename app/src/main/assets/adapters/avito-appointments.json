@@ -2,9 +2,10 @@
   "schema_version": 1,
   "adapter_id": "avito",
   "module": "appointments",
-  "revision": 4,
+  "revision": 5,
   "selectors": [
-    "booking-calendar-mfe-mobiletransactionsapp [data-marker=\"card-cell\"]"
+    "booking-calendar-mfe-mobiletransactionsapp [data-marker='card-cell']",
+    "booking-calendar-mfe-mobilecardapp [data-marker='card-cell']"
   ],
   "fields": {
     "id": [
