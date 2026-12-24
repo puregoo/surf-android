@@ -47,6 +47,6 @@ public class MainActivity extends Activity {
  new AlertDialog.Builder(this).setTitle("Surf settings").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{profiles.setWakeLock(wake.isChecked());profiles.save(a.isChecked(),j.isChecked(),r.isChecked(),new int[]{15,60,300}[s.getSelectedItemPosition()]);applyProfile();}).show();}
  @Override protected void onResume(){super.onResume();BrowserSession.attach(this,root);applyProfile();h.removeCallbacks(tick);h.post(tick);if(logPanel.getVisibility()==android.view.View.VISIBLE)h.post(logTick);}
  @Override protected void onPause(){h.removeCallbacks(tick);h.removeCallbacks(logTick);monitor.cancel();CookieManager.getInstance().flush();super.onPause();}
- @Override protected void onStop(){BrowserSession.detach();if(!profiles.active()&&!SurfCoreService.running)BrowserSession.releaseIfDetached();super.onStop();}
+ @Override protected void onStop(){BrowserSession.background(root,profiles.active());super.onStop();}
  @Override public void onBackPressed(){if(BrowserSession.busy())return;WebView w=BrowserSession.get(this);if(w.canGoBack())w.goBack();else super.onBackPressed();}
 }
