@@ -13,7 +13,7 @@ final class StructuredRuntime {
  Object v=o;for(String k:path.split("\\.")){if(!(v instanceof JSONObject))return null;v=((JSONObject)v).opt(k);}return v==JSONObject.NULL?null:v;
  }
  private Object first(JSONObject o,String key)throws JSONException{
- JSONArray a=rules.getJSONArray(key);for(int i=0;i<a.length();i++){Object v=at(o,a.getString(i));if(key.equals("unread")?count(v)!=null:str(v)!=null)return v;}return null;
+ JSONArray a=rules.getJSONArray(key);for(int i=0;i<a.length();i++){Object v=at(o,a.getString(i));if(key.equals("unread")?count(v)!=null:(key.equals("message_id")||key.equals("author"))?identifier(v)!=null:str(v)!=null)return v;}return null;
  }
  private JSONObject root(JSONObject payload,String key)throws JSONException{
  JSONArray roots=rules.getJSONArray("roots");String field=rules.getString(key);
@@ -21,6 +21,7 @@ final class StructuredRuntime {
  throw new JSONException("Unknown response shape");
  }
  private static String str(Object v){return v instanceof String&&!((String)v).isEmpty()?(String)v:null;}
+ private static String identifier(Object v){if(v instanceof Integer||v instanceof Long)return v.toString();return str(v);}
  private static boolean channel(String s){return s!=null&&s.matches("(u2i|u2u)-[A-Za-z0-9_-]{1,128}");}
  private static Integer count(Object v){if(!(v instanceof Number))return null;double n=((Number)v).doubleValue();return n>=0&&n<=Integer.MAX_VALUE&&n==Math.floor(n)?(int)n:null;}
  JSONObject parse(JSONObject payload,String kind,String channelId)throws JSONException{
@@ -31,8 +32,8 @@ final class StructuredRuntime {
  for(int i=0;i<input.length();i++){JSONObject row=input.optJSONObject(i);if(row==null){rejected++;continue;}
  JSONObject n=new JSONObject();
  if(kind.equals("messages")){
- String id=str(first(row,"message_id"));if(id==null||!ids.add(id)){rejected++;continue;}
- n.put("id",id).put("conversation_id",channelId).put("type","message.observed").put("sender_id",str(first(row,"author")));
+ String id=identifier(first(row,"message_id"));if(id==null||!ids.add(id)){rejected++;continue;}
+ n.put("id",id).put("conversation_id",channelId).put("type","message.observed").put("sender_id",identifier(first(row,"author")));
  String t=str(first(row,"text"));Object chunks=at(row,rules.getString("chunks"));if(t==null&&chunks instanceof JSONArray){StringBuilder b=new StringBuilder();JSONArray a=(JSONArray)chunks;for(int j=0;j<a.length();j++){JSONObject c=a.optJSONObject(j);String s=c==null?null:str(at(c,"text.text"));if(s!=null){if(b.length()>0)b.append(' ');b.append(s);}}if(b.length()>0)t=b.toString();}
  n.put("text",t).put("image_id",str(at(row,rules.getString("image"))));
  }else if(kind.equals("dialogs")){
@@ -41,7 +42,7 @@ final class StructuredRuntime {
  out.put(n);
  }
  Object more=r.opt(rules.getString("more"));if(!(more instanceof Boolean))more=payload.opt(rules.getString("more"));
- String cursor=str(r.opt("nextCursor"));if(cursor==null)cursor=str(first(r,"cursor"));if(cursor==null)cursor=str(first(payload,"cursor"));
+ String cursor=str(first(r,"cursor"));if(cursor==null)cursor=str(first(payload,"cursor"));
  return new JSONObject().put("rows",out).put("rejected",rejected).put("has_more",more instanceof Boolean?more:JSONObject.NULL).put("cursor",cursor==null?JSONObject.NULL:cursor);
  }
 }
