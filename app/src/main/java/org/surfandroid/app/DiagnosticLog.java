@@ -10,7 +10,7 @@ final class DiagnosticLog {
  
  String safe=message==null?"":message.replace('\n',' ').replace('\r',' ');
  if(safe.length()>CHAR_LIMIT/2)safe=safe.substring(0,CHAR_LIMIT/2)+" [truncated]";
- String entry=System.currentTimeMillis()+" ["+category+"] "+safe;
+ String entry=new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date())+" ["+category+"] "+safe;
  while(!entries.isEmpty()&&(entries.size()>=LIMIT||chars+entry.length()>CHAR_LIMIT)){chars-=entries.removeFirst().length();dropped++;}
  entries.addLast(entry);chars+=entry.length();
  revision++;
