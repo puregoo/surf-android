@@ -78,7 +78,7 @@ final class ObservedEvent {
  static JSONObject normalizeDialog(JSONObject row)throws JSONException{
  String id=row.optString("id","").trim();if(id.isEmpty())return null;
  JSONObject out=new JSONObject().put("platform","avito").put("type","dialog.observed").put("id",id).put("conversation_id",id);
- for(String f:new String[]{"listing-id","listing-title","participant-name","last-message"})if(row.has(f))out.put(f.replace('-','_'),row.optString(f));
+ for(String f:new String[]{"listing-id","listing-title","participant-name","last-message","listing-price","timestamp"})if(row.has(f))out.put(f.replace('-','_'),row.optString(f));
  String timestamp=date(row.optString("timestamp",""));if(timestamp!=null)out.put("timestamp",timestamp);
  try{int unread=Integer.parseInt(row.optString("unread-count",""));if(unread>=0)out.put("unread_count",unread);}catch(NumberFormatException ignored){}
  return out;
