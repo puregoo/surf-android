@@ -8,6 +8,7 @@ final class DiagnosticLog {
  private static long revision;
  static synchronized void add(String category,String message){
  
+ ResearchLog.add(category,message);
  String safe=message==null?"":message.replace('\n',' ').replace('\r',' ');
  if(safe.length()>CHAR_LIMIT/2)safe=safe.substring(0,CHAR_LIMIT/2)+" [truncated]";
  String entry=new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date())+" ["+category+"] "+safe;
