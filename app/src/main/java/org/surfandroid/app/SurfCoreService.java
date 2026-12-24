@@ -20,14 +20,17 @@ public final class SurfCoreService extends Service {
  }
  private final Handler h=new Handler(Looper.getMainLooper());
  private long nextCollection;
- private boolean bookingNext;
+ private static boolean dialogsPending,bookingPending;
+ static void unreadChanged(){dialogsPending=true;}
+ static void newBooking(){bookingPending=true;}
  private void collect(){
  if(!BrowserSession.detached()||BrowserSession.busy())return;
- long now=SystemClock.elapsedRealtime();if(now<nextCollection)return;
- nextCollection=now+300000;
+ long now=SystemClock.elapsedRealtime();if(now<nextCollection||(!dialogsPending&&!bookingPending))return;
+ nextCollection=now+15000;
  if(!ObservedEvent.authenticated()){if(BuildConfig.DEBUG)DomInspector.inspect(BrowserSession.get(this));return;}
- String target=bookingNext?"https://www.avito.ru/service/booking":"https://www.avito.ru/profile/messenger";bookingNext=!bookingNext;
- BrowserSession.executeLocal(this,target,"new Promise(resolve=>setTimeout(()=>resolve({ready:document.readyState}),5000))",value->DiagnosticLog.add("CORE",value==null?"Collection probe failed":"Collection probe completed"));
+ boolean booking=!dialogsPending&&bookingPending;
+ String target=booking?"https://www.avito.ru/service/booking":"https://www.avito.ru/profile/messenger";
+ BrowserSession.executeLocal(this,target,"new Promise(resolve=>setTimeout(()=>resolve({ready:document.readyState}),5000))",value->{DiagnosticLog.add("CORE",value==null?"Collection probe failed":"Collection probe completed");});
  }
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
