@@ -8,9 +8,23 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 public class DomObserverTest {
+ private static JSONObject fixture(android.content.Context c,String module)throws Exception{
+ JSONObject p=AdapterRuntime.load(c,module),f=new JSONObject();
+ String selector;
+ switch(module){
+ case "messaging": selector="[data-marker=message]";f.put("id",new JSONArray().put(new JSONObject().put("attribute","data-message-id")).put(new JSONObject().put("attribute","data-id")));for(String k:new String[]{"direction","sender-name"})f.put(k,attribute("data-"+k));f.put("text",new JSONArray().put(new JSONObject().put("selector","[data-marker=messageText]").put("text",true)));break;
+ case "appointments": selector="[data-appointment-id]";f.put("id",attribute("data-appointment-id"));for(String k:new String[]{"status","client-name","provider-name","total-price","currency","conversation-id"})f.put(k,attribute("data-"+k));p.put("services",new JSONObject().put("selectors",new JSONArray().put("[data-service-name]")).put("fields",new JSONObject().put("name",attribute("data-service-name"))));break;
+ case "dialogs": selector="[data-dialog-row]";f.put("id",attribute("data-conversation-id"));for(String k:new String[]{"listing-id","unread-count"})f.put(k,attribute("data-"+k));break;
+ case "account": selector="[data-surf-account-state=authenticated][data-account-id]";f.put("id",attribute("data-account-id"));break;
+ default: throw new IllegalArgumentException(module);
+ }
+ p.put("selectors",new JSONArray().put(selector)).put("fields",f);return AdapterRuntime.parse(p.toString(),module);
+ }
+ private static JSONArray attribute(String name)throws Exception{return new JSONArray().put(new JSONObject().put("attribute",name));}
+
  @Test public void initialAndChangedDom() throws Exception {
  android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
- String extraction=AdapterRuntime.script(AdapterRuntime.load(ins.getTargetContext(),"messaging"),AdapterRuntime.load(ins.getTargetContext(),"appointments"),AdapterRuntime.load(ins.getTargetContext(),"dialogs"));
+ String extraction=AdapterRuntime.script(fixture(ins.getTargetContext(),"messaging"),fixture(ins.getTargetContext(),"appointments"),fixture(ins.getTargetContext(),"dialogs"));
  CountDownLatch done=new CountDownLatch(1);
  String[] result=new String[1];
  try{
@@ -45,7 +59,7 @@ public class DomObserverTest {
  }
  @Test public void switchDictionaryOnSameDocument()throws Exception{
  android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
- JSONObject m=AdapterRuntime.load(ins.getTargetContext(),"messaging"),a=AdapterRuntime.load(ins.getTargetContext(),"appointments"),d=AdapterRuntime.load(ins.getTargetContext(),"dialogs");
+ JSONObject m=fixture(ins.getTargetContext(),"messaging"),a=fixture(ins.getTargetContext(),"appointments"),d=fixture(ins.getTargetContext(),"dialogs");
  String before=AdapterRuntime.script(m,a,d);
  d.put("revision",2).put("selectors",new JSONArray().put(".new-dialog"));
  String after=AdapterRuntime.script(m,a,d);
@@ -66,7 +80,7 @@ public class DomObserverTest {
  }
  @Test public void recycledVirtualRow()throws Exception{
  android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
- String extraction=AdapterRuntime.script(AdapterRuntime.load(ins.getTargetContext(),"messaging"),AdapterRuntime.load(ins.getTargetContext(),"appointments"));
+ String extraction=AdapterRuntime.script(fixture(ins.getTargetContext(),"messaging"),fixture(ins.getTargetContext(),"appointments"));
  CountDownLatch done=new CountDownLatch(1);String[] result=new String[1];
  try{
  ins.runOnMainSync(()->{BrowserSession.localFixture=true;assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),"https://fixture.invalid/recycle",Arrays.asList(
@@ -84,7 +98,7 @@ public class DomObserverTest {
  @Test public void accountChangesOnSameDocument()throws Exception{
  android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
  android.content.Context c=ins.getTargetContext();
- String extraction=AdapterRuntime.script(AdapterRuntime.load(c,"messaging"),AdapterRuntime.load(c,"appointments"),AdapterRuntime.load(c,"dialogs"),AdapterRuntime.load(c,"account"));
+ String extraction=AdapterRuntime.script(fixture(c,"messaging"),fixture(c,"appointments"),fixture(c,"dialogs"),fixture(c,"account"));
  CountDownLatch done=new CountDownLatch(1);String[] result=new String[1];
  try{
  ins.runOnMainSync(()->{BrowserSession.localFixture=true;assertTrue(BrowserSession.executeScenario(c,"https://fixture.invalid/account",Arrays.asList(
