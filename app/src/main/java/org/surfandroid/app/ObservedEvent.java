@@ -10,6 +10,9 @@ final class ObservedEvent {
  private static String account;
  private static long generation;
  private static boolean documentVerified;
+ private static VerifiedEventSink sink;
+ static synchronized void setSink(VerifiedEventSink value){sink=value;}
+ static synchronized String verifiedAccount(){return documentVerified?account:null;}
  private static Integer unreadTotal;
  private static final int MERGE_CHAR_LIMIT=1048576;
  private static int mergeChars;
@@ -97,6 +100,7 @@ final class ObservedEvent {
  merged.put(key,next);mergeChars+=next.toString().length()+key.length();while(merged.size()>512||mergeChars>MERGE_CHAR_LIMIT){String evicted=merged.keySet().iterator().next();mergeChars-=merged.remove(evicted).toString().length()+evicted.length();authoritative.remove(evicted);}event=next;
  }
  JSONObject transition=authenticated()?index.observe(event):null;
+ if(structured&&documentVerified&&account!=null&&sink!=null){try{String key=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(canonical(event).getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);sink.submit(account,key,event);}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  if(changed(event))DiagnosticLog.add(event.optString("type").startsWith("appointment")?"APPT":"MSG",event.toString());
  if(transition!=null)DiagnosticLog.add("MSG",transition.toString());
  }
