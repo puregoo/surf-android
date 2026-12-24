@@ -22,7 +22,7 @@ final class SyncCoordinator implements AutoCloseable {
  task=executor.scheduleWithFixedDelay(()->{
  try{
  if(!ObservedEvent.matchesSession(verified,token))return;
- String credential=credentials.load(verified,bootstrap.host());if(credential==null)return;
+ String credential=credentials.load(verified,bootstrap.host(),DeviceCredentialStore.Purpose.BOOTSTRAP);if(credential==null)return;
  ServerAssignment assignment=bootstrap.fetch(verified,credential);
  if(!ObservedEvent.matchesSession(verified,token))return;
  synchronized(this){if(!closed&&generation==token&&verified.equals(account))worker.start(assignment,token);}
