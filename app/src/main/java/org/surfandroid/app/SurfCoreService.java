@@ -35,7 +35,7 @@ public final class SurfCoreService extends Service {
  collect();
  h.postDelayed(this,p.interval()*1000L);
  }};
- @Override public void onCreate(){super.onCreate();sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
+ @Override public void onCreate(){super.onCreate();ResearchLog.init(this);sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
  private Notification notification(){
  PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,SurfCoreService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
