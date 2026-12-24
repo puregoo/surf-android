@@ -16,11 +16,11 @@ final class EventOutbox extends SQLiteOpenHelper {
  private static void validate(String account){if(account==null||!account.matches("[A-Za-z0-9_-]{1,128}"))throw new IllegalArgumentException("Account required");}
  long enqueue(String account,String key,JSONObject payload){
  validate(account);if(key==null||key.isEmpty()||key.length()>256||payload==null)throw new IllegalArgumentException("Event required");
- String raw=payload.toString();if(raw.length()>262144)throw new IllegalArgumentException("Payload too large");
+ String raw=payload.toString();int bytes=raw.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;if(bytes>262144)throw new IllegalArgumentException("Payload too large");
  ContentValues v=new ContentValues();v.put("account",account);v.put("event_key",key);v.put("payload",raw);v.put("created",System.currentTimeMillis());
  SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{
  try(Cursor c=db.rawQuery("SELECT 1 FROM delivered WHERE account=? AND event_key=? UNION ALL SELECT 1 FROM outbox WHERE account=? AND event_key=?",new String[]{account,key,account,key})){if(c.moveToFirst()){db.setTransactionSuccessful();return -1;}}
- try(Cursor c=db.rawQuery("SELECT count(*),coalesce(sum(length(payload)),0) FROM outbox",null)){c.moveToFirst();if(c.getLong(0)>=10000||c.getLong(1)+raw.length()>16777216)throw new IllegalStateException("Outbox capacity reached");}
+ try(Cursor c=db.rawQuery("SELECT count(*),coalesce(sum(length(CAST(payload AS BLOB))),0) FROM outbox",null)){c.moveToFirst();if(c.getLong(0)>=10000||c.getLong(1)+bytes>16777216)throw new IllegalStateException("Outbox capacity reached");}
  long seq=db.insertOrThrow("outbox",null,v);db.setTransactionSuccessful();return seq;
  }finally{db.endTransaction();}
  }
