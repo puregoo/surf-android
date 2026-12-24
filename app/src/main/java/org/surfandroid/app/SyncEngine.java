@@ -7,13 +7,15 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.*;
 final class SyncEngine {
  private final EventOutbox box;
+ private final javax.net.ssl.SSLSocketFactory tls;
  private final java.util.concurrent.atomic.AtomicReference<HttpsURLConnection> active=new java.util.concurrent.atomic.AtomicReference<>();
  private volatile long cancellation;
  void cancel(){cancellation++;HttpsURLConnection c=active.getAndSet(null);if(c!=null)new Thread(c::disconnect,"surf-tls-cancel").start();}
- SyncEngine(EventOutbox box){this.box=box;}
+ SyncEngine(EventOutbox box){this(box,null);}
+ SyncEngine(EventOutbox box,javax.net.ssl.SSLSocketFactory tls){this.box=box;this.tls=tls;}
  // Call from a single background worker, with a verified assignment and scoped credential.
  synchronized int send(URL endpoint,String assignedHost,String account,String token,long generation)throws IOException,JSONException{
- if(!"https".equals(endpoint.getProtocol())||!endpoint.getHost().equalsIgnoreCase(assignedHost)||endpoint.getUserInfo()!=null||(endpoint.getPort()!=-1&&endpoint.getPort()!=443)||!"/api/v1/events/batch".equals(endpoint.getPath())||endpoint.getQuery()!=null||endpoint.getRef()!=null)throw new IllegalArgumentException("Invalid assigned endpoint");
+ if(!"https".equals(endpoint.getProtocol())||!endpoint.getHost().equalsIgnoreCase(assignedHost)||endpoint.getUserInfo()!=null||(endpoint.getPort()!=-1&&endpoint.getPort()!=443&&!(tls!=null&&"localhost".equals(endpoint.getHost())))||!"/api/v1/events/batch".equals(endpoint.getPath())||endpoint.getQuery()!=null||endpoint.getRef()!=null)throw new IllegalArgumentException("Invalid assigned endpoint");
  if(token==null||!token.matches("[A-Za-z0-9._~+/-]{1,4096}={0,2}"))throw new IllegalArgumentException("Credential required");
  long epoch=cancellation;
  JSONArray pending=box.pending(account,100),sent=new JSONArray(),events=new JSONArray();
@@ -25,6 +27,7 @@ final class SyncEngine {
  }
  if(sent.length()==0)return 0;
  HttpsURLConnection c=(HttpsURLConnection)endpoint.openConnection();
+ if(tls!=null)c.setSSLSocketFactory(tls);
  active.set(c);
  try{
  if(Thread.currentThread().isInterrupted()||epoch!=cancellation||!ObservedEvent.matchesSession(account,generation))throw new IOException("Session changed");
