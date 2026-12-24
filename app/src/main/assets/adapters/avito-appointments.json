@@ -2,74 +2,15 @@
   "schema_version": 1,
   "adapter_id": "avito",
   "module": "appointments",
-  "revision": 3,
+  "revision": 4,
   "selectors": [
-    "[data-appointment-id]",
-    "[data-marker='appointment']",
     "booking-calendar-mfe-mobiletransactionsapp [data-marker=\"card-cell\"]"
   ],
   "fields": {
     "id": [
       {
-        "attribute": "data-appointment-id"
-      },
-      {
-        "attribute": "data-id"
-      }
-    ],
-    "start": [
-      {
-        "attribute": "data-start"
-      }
-    ],
-    "end": [
-      {
-        "attribute": "data-end"
-      }
-    ],
-    "status": [
-      {
-        "attribute": "data-status"
-      }
-    ],
-    "client-id": [
-      {
-        "attribute": "data-client-id"
-      }
-    ],
-    "client-name": [
-      {
-        "attribute": "data-client-name"
-      }
-    ],
-    "provider-id": [
-      {
-        "attribute": "data-provider-id"
-      }
-    ],
-    "provider-name": [
-      {
-        "attribute": "data-provider-name"
-      }
-    ],
-    "total-price": [
-      {
-        "attribute": "data-total-price"
-      }
-    ],
-    "currency": [
-      {
-        "attribute": "data-currency"
-      }
-    ],
-    "conversation-id": [
-      {
-        "attribute": "data-conversation-id"
-      }
-    ],
-    "listing-id": [
-      {
-        "attribute": "data-listing-id"
+        "selector": ":not(*)",
+        "text": true
       }
     ],
     "text": [
@@ -77,44 +18,6 @@
         "text": true
       }
     ]
-  },
-  "services": {
-    "selectors": [
-      "[data-service-id]",
-      "[data-service-name]"
-    ],
-    "fields": {
-      "id": [
-        {
-          "attribute": "data-service-id"
-        }
-      ],
-      "name": [
-        {
-          "attribute": "data-service-name"
-        }
-      ],
-      "price": [
-        {
-          "attribute": "data-service-price"
-        }
-      ],
-      "currency": [
-        {
-          "attribute": "data-service-currency"
-        }
-      ],
-      "quantity": [
-        {
-          "attribute": "data-service-quantity"
-        }
-      ],
-      "duration_seconds": [
-        {
-          "attribute": "data-service-duration-seconds"
-        }
-      ]
-    }
   },
   "status_mapping": {
     "подтверждена": "confirmed",
