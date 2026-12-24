@@ -2,14 +2,18 @@
   "schema_version": 1,
   "adapter_id": "avito",
   "module": "dialogs",
-  "revision": 1,
+  "revision": 2,
   "selectors": [
-    "[data-conversation-id][data-dialog-row]"
+    "[data-conversation-id][data-dialog-row]",
+    "a > div[data-id][data-marker][data-read]"
   ],
   "fields": {
     "id": [
       {
         "attribute": "data-conversation-id"
+      },
+      {
+        "attribute": "data-id"
       }
     ],
     "listing-id": [
@@ -40,6 +44,11 @@
     "timestamp": [
       {
         "attribute": "data-timestamp"
+      }
+    ],
+    "read-state": [
+      {
+        "attribute": "data-read"
       }
     ]
   }
