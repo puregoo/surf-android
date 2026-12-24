@@ -2,9 +2,9 @@
   "schema_version": 1,
   "adapter_id": "avito",
   "module": "dialogs",
-  "revision": 3,
+  "revision": 4,
   "selectors": [
-    "a > div[data-id][data-marker][data-read]"
+    "a[data-marker='channels/channelLink'] > div[data-marker='channels/channel'][data-id][data-read]"
   ],
   "fields": {
     "id": [
@@ -15,6 +15,36 @@
     "read-state": [
       {
         "attribute": "data-read"
+      }
+    ],
+    "listing-title": [
+      {
+        "selector": "[data-marker='channels/item-title']",
+        "text": true
+      }
+    ],
+    "participant-name": [
+      {
+        "selector": "[data-marker='channels/user-title']",
+        "text": true
+      }
+    ],
+    "last-message": [
+      {
+        "selector": "[data-marker='channels/last-message']",
+        "text": true
+      }
+    ],
+    "timestamp": [
+      {
+        "selector": "[data-marker='channels/channel-datetime']",
+        "text": true
+      }
+    ],
+    "listing-price": [
+      {
+        "selector": "[data-marker='channels/item-price']",
+        "text": true
       }
     ]
   }
