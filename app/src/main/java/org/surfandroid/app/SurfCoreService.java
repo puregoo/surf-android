@@ -18,7 +18,6 @@ public final class SurfCoreService extends Service {
  return new SyncCoordinator(this,new BootstrapClient(this,new java.net.URL(o.getString("endpoint")),key));
  }catch(Exception e){DiagnosticLog.add("CORE","Sync disabled: trusted bootstrap configuration unavailable");return null;}
  }
- private final Runnable syncTick=new Runnable(){public void run(){if(!running||sync==null)return;sync.session(ObservedEvent.verifiedAccount(),ObservedEvent.generation());h.postDelayed(this,1000);}};
  private final Handler h=new Handler(Looper.getMainLooper());
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
@@ -39,8 +38,8 @@ public final class SurfCoreService extends Service {
  ProfileManager p=new ProfileManager(this);
  if(intent!=null&&STOP.equals(intent.getAction())){p.save(false,p.heartbeat(),p.recovery(),p.interval());stopSelf();return START_NOT_STICKY;}
  if(!p.active()){stopSelf();return START_NOT_STICKY;}
- running=true;startForeground(1,notification());BrowserSession.get(this);h.removeCallbacks(tick);h.post(tick);h.removeCallbacks(syncTick);h.post(syncTick);return START_STICKY;
+ running=true;startForeground(1,notification());BrowserSession.get(this);h.removeCallbacks(tick);h.post(tick);if(sync!=null)ObservedEvent.setSessionListener(sync::session);return START_STICKY;
  }
- @Override public void onDestroy(){running=false;if(sync!=null)sync.close();ObservedEvent.setSink(null);if(eventSink!=null)eventSink.close();power.release();h.removeCallbacksAndMessages(null);monitor.cancel();BrowserSession.releaseIfDetached();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){running=false;ObservedEvent.setSessionListener(null);if(sync!=null)sync.close();ObservedEvent.setSink(null);if(eventSink!=null)eventSink.close();power.release();h.removeCallbacksAndMessages(null);monitor.cancel();BrowserSession.releaseIfDetached();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }
