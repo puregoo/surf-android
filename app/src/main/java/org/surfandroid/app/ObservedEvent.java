@@ -92,6 +92,7 @@ final class ObservedEvent {
  return true;
  }
  private static void publish(JSONObject event,boolean structured)throws JSONException{
+ if(structured&&documentVerified&&account!=null&&sink!=null){try{String key=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(canonical(event).getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);sink.submit(account,key,event);}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  if(authenticated()&&!event.optString("conversation_id").isEmpty()&&event.toString().length()<=MERGE_CHAR_LIMIT){
  String key=new JSONArray().put(event.optString("type")).put(event.optString("conversation_id")).put(event.optString("id")).toString();
  JSONObject old=merged.get(key),next=old==null?new JSONObject():new JSONObject(old.toString());
@@ -100,7 +101,6 @@ final class ObservedEvent {
  merged.put(key,next);mergeChars+=next.toString().length()+key.length();while(merged.size()>512||mergeChars>MERGE_CHAR_LIMIT){String evicted=merged.keySet().iterator().next();mergeChars-=merged.remove(evicted).toString().length()+evicted.length();authoritative.remove(evicted);}event=next;
  }
  JSONObject transition=authenticated()?index.observe(event):null;
- if(structured&&documentVerified&&account!=null&&sink!=null){try{String key=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(canonical(event).getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);sink.submit(account,key,event);}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  if(changed(event))DiagnosticLog.add(event.optString("type").startsWith("appointment")?"APPT":"MSG",event.toString());
  if(transition!=null)DiagnosticLog.add("MSG",transition.toString());
  }
