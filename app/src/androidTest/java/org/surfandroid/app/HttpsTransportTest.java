@@ -9,6 +9,41 @@ import java.security.*;
 import java.nio.charset.StandardCharsets;
 import android.util.Base64;
 public class HttpsTransportTest {
+ @Test public void wrongHostnameRetainsOutbox()throws Exception{
+ android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+ String account="fixture-"+java.util.UUID.randomUUID(),db=account+".db";
+ HeldCertificate cert=new HeldCertificate.Builder().commonName("other.invalid").addSubjectAlternativeName("other.invalid").build();
+ HandshakeCertificates serverTls=new HandshakeCertificates.Builder().heldCertificate(cert).build(),clientTls=new HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate()).build();
+ try(MockWebServer server=new MockWebServer();EventOutbox box=new EventOutbox(c,db)){
+ server.useHttps(serverTls.sslSocketFactory(),false);server.start();
+ ObservedEvent.scope(account);box.enqueue(account,"fixture-key",new JSONObject().put("type","fixture"));
+ try{new SyncEngine(box,clientTls.sslSocketFactory()).send(new URL("https://localhost:"+server.getPort()+"/api/v1/events/batch"),"localhost",account,"fixture-token",ObservedEvent.generation());fail("Wrong hostname accepted");}
+ catch(javax.net.ssl.SSLException expected){}
+ assertEquals(0,server.getRequestCount());
+ try(android.database.Cursor cursor=box.getReadableDatabase().rawQuery("SELECT count(*) FROM outbox WHERE account=?",new String[]{account})){assertTrue(cursor.moveToFirst());assertEquals(1,cursor.getInt(0));}
+ }finally{ObservedEvent.reset();c.deleteDatabase(db);}
+ }
+ @Test public void cancelledResponseRetainsOutbox()throws Exception{
+ android.content.Context c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
+ String account="fixture-"+java.util.UUID.randomUUID(),db=account+".db";
+ HeldCertificate cert=new HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("localhost").build();
+ HandshakeCertificates serverTls=new HandshakeCertificates.Builder().heldCertificate(cert).build(),clientTls=new HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate()).build();
+ java.util.concurrent.ExecutorService executor=java.util.concurrent.Executors.newSingleThreadExecutor();
+ try(MockWebServer server=new MockWebServer();EventOutbox box=new EventOutbox(c,db)){
+ server.useHttps(serverTls.sslSocketFactory(),false);server.start();
+ server.enqueue(new MockResponse().setBodyDelay(2,java.util.concurrent.TimeUnit.SECONDS).setBody("{\"accepted\":[\"fixture-key\"],\"duplicates\":[],\"rejected\":[]}"));
+ ObservedEvent.scope(account);long generation=ObservedEvent.generation();box.enqueue(account,"fixture-key",new JSONObject().put("type","fixture"));
+ SyncEngine engine=new SyncEngine(box,clientTls.sslSocketFactory());
+ java.util.concurrent.Future<Integer> task=executor.submit(()->engine.send(new URL("https://localhost:"+server.getPort()+"/api/v1/events/batch"),"localhost",account,"fixture-token",generation));
+ try{
+ assertNotNull(server.takeRequest(10,java.util.concurrent.TimeUnit.SECONDS));
+ ObservedEvent.documentChanged();engine.cancel();
+ try{task.get(20,java.util.concurrent.TimeUnit.SECONDS);fail("Cancelled response accepted");}catch(java.util.concurrent.ExecutionException expected){assertTrue(expected.getCause() instanceof java.io.IOException);}
+ }finally{engine.cancel();executor.shutdownNow();assertTrue(executor.awaitTermination(25,java.util.concurrent.TimeUnit.SECONDS));}
+ try(android.database.Cursor cursor=box.getReadableDatabase().rawQuery("SELECT count(*) FROM outbox WHERE account=?",new String[]{account})){assertTrue(cursor.moveToFirst());assertEquals(1,cursor.getInt(0));}
+ }finally{executor.shutdownNow();ObservedEvent.reset();c.deleteDatabase(db);}
+ }
+
  @Test public void untrustedCertificateRetainsOutbox()throws Exception{
  android.content.Context context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext();
  String account="fixture-"+java.util.UUID.randomUUID(),db=account+".db";
