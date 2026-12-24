@@ -14,11 +14,9 @@ final class ResearchLog {
  try(FileOutputStream out=new FileOutputStream(file,true)){out.write(bytes);}
  }catch(Exception e){android.util.Log.w("SurfResearch","Research write failed");}
  }
- static synchronized void export(Context c,android.net.Uri uri)throws IOException{
+ static void export(Context c,android.net.Uri uri)throws IOException{
  if(file==null||!file.exists())throw new IOException("No research data");
- try(InputStream in=new FileInputStream(file);OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){
- if(out==null)throw new IOException("No output stream");byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
- }
+ try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("No output stream");try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out)){zip.putNextEntry(new java.util.zip.ZipEntry("research.jsonl"));synchronized(ResearchLog.class){try(InputStream in=new FileInputStream(file)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}}zip.closeEntry();zip.putNextEntry(new java.util.zip.ZipEntry("surf.sqlite"));ResearchStore.snapshot(c,zip);zip.closeEntry();}}
  }
  static synchronized void clear(){if(file!=null)file.delete();}
 }
