@@ -20,6 +20,6 @@ final class SyncWorker implements AutoCloseable {
  }catch(Exception e){DiagnosticLog.add("WARN","Sync attempt failed: "+e.getClass().getSimpleName());}
  },0,60,TimeUnit.SECONDS);
  }
- synchronized void stop(){if(task!=null){task.cancel(false);task=null;}}
+ synchronized void stop(){if(task!=null){task.cancel(true);task=null;engine.cancel();}}
  @Override public synchronized void close(){stop();executor.shutdown();}
 }
