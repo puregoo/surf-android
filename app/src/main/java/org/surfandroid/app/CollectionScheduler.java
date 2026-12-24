@@ -21,6 +21,14 @@ final class CollectionScheduler {
  synchronized void commitDialogs(Task task,org.json.JSONArray rows)throws org.json.JSONException{
  db.beginTransaction();try{for(int i=0;i<rows.length();i++){org.json.JSONObject row=rows.getJSONObject(i);String channel=row.getString("id"),head=row.optString("last_message_id","");if(!head.isEmpty()&&!row.isNull("last_message_id")&&!head.equals(checkpoint(task.account,channel)))enqueue(task.account,"messages",channel);}complete(task);db.setTransactionSuccessful();}finally{db.endTransaction();}
  }
+ static void export(Context c,java.util.zip.ZipOutputStream zip)throws java.io.IOException{
+ CollectionScheduler q=new CollectionScheduler(c);
+ try{q.db.beginTransaction();try{
+ zip.putNextEntry(new java.util.zip.ZipEntry("collection.jsonl"));
+ for(String table:new String[]{"tasks","messages","checkpoints","counters"})try(Cursor cur=q.db.rawQuery("SELECT * FROM "+table+" ORDER BY rowid",null)){while(cur.moveToNext()){org.json.JSONObject row=new org.json.JSONObject();try{row.put("table",table);for(int i=0;i<cur.getColumnCount();i++)row.put(cur.getColumnName(i),cur.getType(i)==Cursor.FIELD_TYPE_INTEGER?cur.getLong(i):cur.getString(i));}catch(org.json.JSONException e){throw new java.io.IOException(e);}zip.write((row.toString()+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
+ zip.closeEntry();q.db.setTransactionSuccessful();
+ }finally{q.db.endTransaction();}}finally{q.close();}
+ }
  synchronized void close(){db.close();}
  static final class Task{final String account,kind,target;final long revision;Task(String a,String k,String t,long r){account=a;kind=k;target=t;revision=r;}}
 }
