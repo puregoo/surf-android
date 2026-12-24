@@ -7,7 +7,7 @@ public class AdapterRuntimeTest {
  @Test public void bundledPackages()throws Exception{
  android.content.Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
  JSONObject m=AdapterRuntime.load(c,"messaging"),a=AdapterRuntime.load(c,"appointments");
- assertTrue(m.getInt("revision")>=1);assertTrue(a.has("services"));
+ assertTrue(m.getInt("revision")>=1);assertFalse(a.has("services"));assertEquals("booking-calendar-mfe-mobiletransactionsapp [data-marker=\"card-cell\"]",a.getJSONArray("selectors").getString(0));
  m.put("schema_version",2);reject(m,"messaging");
  m.put("schema_version",1);reject(m,"appointments");
  m.getJSONObject("fields").remove("id");reject(m,"messaging");
