@@ -86,7 +86,7 @@ public final class BrowserSession {
  static WebView get(Context c){
  if(web!=null)return web;
  app=c.getApplicationContext();
- web=new WebView(new ContextThemeWrapper(app,android.R.style.Theme_Material_Light_NoActionBar));
+ ResearchLog.add("LIFECYCLE","webview.create");web=new WebView(new ContextThemeWrapper(app,android.R.style.Theme_Material_Light_NoActionBar));
  web.getSettings().setUseWideViewPort(true);web.getSettings().setLoadWithOverviewMode(false);web.getSettings().setSupportZoom(false);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
  web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  CookieManager.getInstance().setAcceptCookie(true);
@@ -101,7 +101,7 @@ public final class BrowserSession {
  if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl())){v.scrollTo(scrollX,scrollY);complete(result);if(!localFixture&&taskDone==null&&platform.allowsNavigation(Uri.parse(url)))observer.start(v);}return;}
  if(!executing&&url.equals(taskUrl)&&url.equals(v.getUrl())){executing=true;runStep(v,generation);}}
  @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(v==web&&taskDone!=null&&request.isForMainFrame()&&request.getUrl().toString().equals(restoring?restoreUrl:taskUrl)){if(restoring)complete(null);else restore(null);}}
- @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){
+ @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){ResearchLog.add("LIFECYCLE","renderer.gone crash="+d.didCrash()+" priority="+d.rendererPriorityAtExit());
  recoverRenderer(v);return true;
  }
  });web.loadUrl(HOME);return web;
@@ -120,8 +120,8 @@ public final class BrowserSession {
  }
  complete(null);
  }
- static void attach(Context c,android.widget.LinearLayout parent){WebView v=get(c);detach();parent.addView(v,new android.widget.LinearLayout.LayoutParams(-1,0,1));v.onResume();if(!localFixture&&!busy()&&v.getUrl()!=null&&platform.allowsNavigation(Uri.parse(v.getUrl())))observer.start(v);}
- static void background(ViewGroup owner,boolean active){if(web==null||web.getParent()!=owner)return;detach();if(!active&&!busy()){observer.stop();web.onPause();}CookieManager.getInstance().flush();}
+ static void attach(Context c,android.widget.LinearLayout parent){WebView v=get(c);detach();parent.addView(v,new android.widget.LinearLayout.LayoutParams(-1,0,1));v.onResume();ResearchLog.add("LIFECYCLE","webview.resume");if(!localFixture&&!busy()&&v.getUrl()!=null&&platform.allowsNavigation(Uri.parse(v.getUrl())))observer.start(v);}
+ static void background(ViewGroup owner,boolean active){if(web==null||web.getParent()!=owner)return;detach();ResearchLog.add("LIFECYCLE","webview.detach active="+active+" busy="+busy());if(!active&&!busy()){observer.stop();web.onPause();ResearchLog.add("LIFECYCLE","webview.pause");}CookieManager.getInstance().flush();}
  static void detach(){if(web!=null&&web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);}
- static void releaseIfDetached(){if(web!=null&&web.getParent()==null){observer.abandon();ObservedEvent.reset();DiagnosticLog.clear();WebView old=web;web=null;CookieManager.getInstance().flush();old.destroy();complete(null);}}
+ static void releaseIfDetached(){if(web!=null&&web.getParent()==null){observer.abandon();ObservedEvent.reset();DiagnosticLog.clear();WebView old=web;web=null;CookieManager.getInstance().flush();old.destroy();ResearchLog.add("LIFECYCLE","webview.destroy detached");complete(null);}}
 }
