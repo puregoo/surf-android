@@ -18,16 +18,16 @@ final class ResearchCatalog {
  if(lastAction==null)return;long delta=e.optLong("startedAt")-lastAction.optLong("at");if(delta<0||delta>15000)return;
  JSONObject link=new JSONObject().put("trace_id",lastAction.getString("trace_id")).put("endpoint",endpoint).put("generation",e.optInt("generation")).put("status",e.optInt("status")).put("delay_ms",delta);append(timeline,link);
  String marker=lastAction.optString("marker");if(marker.isEmpty()||!marker.matches("[A-Za-z0-9_/-]{1,80}"))return;
- String key=marker+" "+endpoint;JSONObject s=scenarios.get(key);if(s==null)s=new JSONObject().put("selector","[data-marker=\\\""+marker+"\\\"]").put("action","click").put("expected_endpoint",endpoint).put("trusted",false).put("executable",false);
+ String key=marker+" "+endpoint;JSONObject s=scenarios.get(key);if(s==null)s=new JSONObject().put("selector","[data-marker=\""+marker+"\"]").put("action","click").put("expected_endpoint",endpoint).put("trusted",false).put("executable",false);
  s.put("observations",s.optInt("observations")+1).put("validation","syntax_only").put("cross_document",lastAction.optInt("generation")!=e.optInt("generation"));put(scenarios,key,s,256);
  }catch(JSONException ignored){}}
  static synchronized void entity(String kind,JSONObject row){try{
- String account=ObservedEvent.verifiedAccount();if(account==null)return;
+ String account=ObservedEvent.verifiedAccount();boolean verified=account!=null;if(!verified)account="research:"+session;
  String id=row.getString("id");if(!id.matches("[A-Za-z0-9_-]{1,160}"))return;
  String key=account+":"+kind+":"+row.optString("conversation_id")+":"+id;
- JSONObject safe=new JSONObject();for(String f:new String[]{"id","conversation_id","listing_id","participant_id","sender_id","client_id","provider_id","status","start","end","duration_seconds","unread_count","last_message_id","sorting_timestamp","is_read","total_price","currency"}){Object v=row.opt(f);if(v instanceof Number||v instanceof Boolean||v instanceof String&&((String)v).length()<=160)safe.put(f,v);}
+ JSONObject safe=new JSONObject().put("verified",verified);for(String f:new String[]{"id","conversation_id","listing_id","participant_id","sender_id","client_id","provider_id","status","start","end","duration_seconds","unread_count","last_message_id","sorting_timestamp","is_read","total_price","currency"}){Object v=row.opt(f);if(v instanceof Number||v instanceof Boolean||v instanceof String&&((String)v).length()<=160)safe.put(f,v);}
  JSONObject old=entities.get(key),merged=old==null?new JSONObject():new JSONObject(old.toString());Iterator<String> it=safe.keys();while(it.hasNext()){String f=it.next();Object v=safe.get(f);if(old!=null&&old.has(f)&&!Objects.equals(old.opt(f),v))append(changes,new JSONObject().put("entity",key).put("field",f).put("before",old.get(f)).put("after",v).put("time_ms",System.currentTimeMillis()));merged.put(f,v);}put(entities,key,merged,2048);
- for(String f:new String[]{"conversation_id","listing_id","participant_id","sender_id","client_id","provider_id","last_message_id"}){String v=safe.optString(f);if(v.matches("[A-Za-z0-9_-]{1,160}")){String edge=key+":"+f+":"+v;put(edges,edge,new JSONObject().put("from",key).put("relation",f).put("target_id",v).put("account_id",account).put("confidence","candidate"),4096);}}
+ for(String f:new String[]{"conversation_id","listing_id","participant_id","sender_id","client_id","provider_id","last_message_id"}){String v=safe.optString(f);if(v.matches("[A-Za-z0-9_-]{1,160}")){String edge=key+":"+f+":"+v;put(edges,edge,new JSONObject().put("from",key).put("relation",f).put("target_id",v).put("account_id",verified?account:JSONObject.NULL).put("research_scope",verified?JSONObject.NULL:session).put("confidence","candidate"),4096);}}
  }catch(JSONException ignored){}}
  static synchronized void clear(){fields.clear();samples.clear();entities.clear();edges.clear();scenarios.clear();changes.clear();timeline.clear();lastAction=null;}
  static synchronized void export(ZipOutputStream zip)throws IOException{
