@@ -4,10 +4,12 @@ import org.json.*;
 final class CollectionExecutor {
  private final Context context;
  private boolean collecting;
- CollectionExecutor(Context c){context=c.getApplicationContext();}
+ private final AccountResolver resolver;
+ CollectionExecutor(Context c){context=c.getApplicationContext();resolver=new AccountResolver(context);}
  void tick(){
  String account=ObservedEvent.verifiedAccount();
- if(collecting||account==null||BrowserSession.busy()||!BrowserSession.detached())return;
+ if(collecting||BrowserSession.busy()||!BrowserSession.detached())return;
+ if(account==null){resolver.tick();return;}
  CollectionScheduler.Task task;
  CollectionScheduler q=new CollectionScheduler(context);
  try{task=q.next(account);}finally{q.close();}
