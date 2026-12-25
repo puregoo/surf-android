@@ -36,7 +36,7 @@ final class ResearchCatalog {
  }catch(JSONException ignored){}}
  static synchronized void clear(){if(db!=null)db.delete("catalog",null,null);fields.clear();samples.clear();entities.clear();edges.clear();scenarios.clear();changes.clear();timeline.clear();lastAction=null;}
  static synchronized void export(ZipOutputStream zip)throws IOException{
- try{write(zip,"manifest.json",new JSONObject().put("schema_version",2).put("session",session).put("scope","persistent_bounded").put("scenario_execution",false));
+ try{write(zip,"manifest.json",new JSONObject().put("schema_version",2).put("build_revision",BuildConfig.BUILD_REVISION).put("version_name",BuildConfig.VERSION_NAME).put("version_code",BuildConfig.VERSION_CODE).put("session",session).put("scope","persistent_bounded").put("scenario_execution",false));
  JSONArray stats=new JSONArray();for(JSONObject f:fields.values())stats.put(new JSONObject(f.toString()).put("endpoint_samples",samples.getOrDefault(f.optString("endpoint"),0)));
  write(zip,"network/field_statistics.json",stats);write(zip,"entities/catalog.json",new JSONObject(entities));write(zip,"entities/relationships.json",new JSONArray(edges.values()));write(zip,"entities/changes.json",new JSONArray(changes));write(zip,"scenarios/candidates.json",new JSONArray(scenarios.values()));write(zip,"scenarios/timeline.json",new JSONArray(timeline));
  }catch(JSONException e){throw new IOException(e);}
