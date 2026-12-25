@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 final class ResearchLog {
  private static File file;
  private static final long LIMIT=8*1024*1024;
- static synchronized void init(Context c){if(BuildConfig.DEBUG)file=new File(c.getFilesDir(),"surf-research.jsonl");}
+ static synchronized void init(Context c){if(BuildConfig.DEBUG){file=new File(c.getFilesDir(),"surf-research.jsonl");ResearchCatalog.init(c);}}
  static synchronized void add(String category,String message){
  if(file==null||!("ACTION".equals(category)||"RESEARCH".equals(category)||"LIFECYCLE".equals(category)))return;
  try{
