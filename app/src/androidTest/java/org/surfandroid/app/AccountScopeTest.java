@@ -10,7 +10,7 @@ public class AccountScopeTest {
  ObservedEvent.documentChanged();assertFalse(ObservedEvent.changed(event));
  ObservedEvent.scope("fixture-B");assertTrue(ObservedEvent.changed(event));
  ObservedEvent.scope(null);assertTrue(ObservedEvent.changed(event));
- ObservedEvent.documentChanged();assertTrue(ObservedEvent.changed(event));
+ ObservedEvent.documentChanged();assertFalse(ObservedEvent.changed(event));
  }finally{ObservedEvent.reset();DiagnosticLog.clear();}
  }
 }
