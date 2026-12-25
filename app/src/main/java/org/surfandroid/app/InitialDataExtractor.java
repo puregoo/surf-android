@@ -14,6 +14,8 @@ final class InitialDataExtractor {
  };
  begin('page_state');
  for(const name of ['__initialData__','__NEXT_DATA__','__INITIAL_STATE__','__PRELOADED_STATE__']){try{const d=Object.getOwnPropertyDescriptor(window,name);if(d&&'value' in d){stat.records++;walk(decode(d.value),name,0)}}catch(e){stat.errors++;}}
+ begin('profile_component_props');
+ for(const el of document.querySelectorAll('messenger-mfe-c2cprofile[data-props]')){try{stat.records++;walk(decode(el.getAttribute('data-props')),'profile_component.props',0)}catch(e){stat.errors++;}}
  begin('json_script');
  for(const el of document.querySelectorAll('script[type="application/json"]')){try{stat.records++;if(el.textContent.length<=524288)walk(decode(el.textContent),'json_script',0);else stat.limited=true;}catch(e){stat.errors++;}}
  // Only explicitly public profile caches; never inspect credential/session stores.
