@@ -31,10 +31,11 @@ final class ResearchStore {
  if(endpoint.equals("/api/2/serviceBooking/orders")){int confirmed=0,completed=0;for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);String status=row.optString("status");if("confirmed".equals(status))db.execSQL("INSERT INTO booking_page_members VALUES(?,?,?,?)",new Object[]{id,"confirmed",confirmed++,row.getString("id")});else if("completed".equals(status)&&completed<10)db.execSQL("INSERT INTO booking_page_members VALUES(?,?,?,?)",new Object[]{id,"completed",completed++,row.getString("id")});}}
  db.setTransactionSuccessful();
  }finally{db.endTransaction();}
+ if(endpoint.equals("/api/2/serviceBooking/orders"))for(int i=0;i<rows.length();i++)BookingPhoneResolver.observe(c,rows.getJSONObject(i));
  if(endpoint.equals("/web/2/messenger/getChannels")&&rejected==0)CollectionExecutor.observedDialogs(c,rows);
  ResearchLog.add("RESEARCH",event.put("capture_id",id).put("accepted",rows.length()).put("rejected",rejected).toString());
  }
- static synchronized void acceptDetails(Context c,String bookingId,JSONObject payload)throws JSONException{init(c);if(db==null)return;JSONObject row=BookingDetailsParser.parse(payload,bookingId);db.execSQL("INSERT OR REPLACE INTO booking_details VALUES(?,?,?)",new Object[]{bookingId,row.toString(),System.currentTimeMillis()});ResearchCatalog.entity("appointment.observed",row);}
+ static synchronized void acceptDetails(Context c,String bookingId,JSONObject payload)throws JSONException{init(c);if(db==null)return;JSONObject row=BookingDetailsParser.parse(payload,bookingId);db.execSQL("INSERT OR REPLACE INTO booking_details VALUES(?,?,?)",new Object[]{bookingId,row.toString(),System.currentTimeMillis()});ResearchCatalog.entity("appointment.observed",row);BookingPhoneResolver.observe(c,row);}
  static synchronized void snapshot(Context c,java.io.OutputStream out)throws java.io.IOException{
  init(c);if(db==null)throw new java.io.IOException("No database");
  db.close();db=null;
