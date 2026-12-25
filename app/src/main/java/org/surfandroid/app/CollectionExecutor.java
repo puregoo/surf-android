@@ -14,6 +14,7 @@ final class CollectionExecutor {
  CollectionScheduler q=new CollectionScheduler(context);
  try{task=q.next(account);}finally{q.close();}
  if(task==null)return;
+ if("bookings".equals(task.kind)){BookingCollection.start(context,task);return;}
  if("messages".equals(task.kind)){startMessages(task);return;}
  if("dialogs".equals(task.kind)){
  BrowserSession.executeLocal(context,"https://www.avito.ru/profile/messenger","document.readyState",value->{if(value==null)DiagnosticLog.add("WARN","Dialog navigation failed; task retained");});
