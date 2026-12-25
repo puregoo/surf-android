@@ -11,8 +11,8 @@ final class BookingParser {
  JSONObject n=new JSONObject().put("id",id).put("type","appointment.observed").put("card_url",url);
  for(String k:new String[]{"status","statusText","date","priceListValues"})if(item.has(k))n.put(k,item.get(k));
  JSONObject contacts=item.optJSONObject("contacts");if(contacts!=null)n.put("client_name",contacts.opt("name"));
- rows.put(n);
+ JSONArray services=new JSONArray();JSONArray prices=item.optJSONArray("priceListValues");if(prices!=null)for(int k=0;k<prices.length();k++){JSONObject service=prices.optJSONObject(k);if(service!=null)services.put(new JSONObject().put("title",service.opt("title")).put("price",service.opt("price")));}n.put("services",services);n.put("status_known",java.util.Arrays.asList("confirmed","completed","canceled","canceledByClient").contains(n.optString("status")));rows.put(n);
  }}
- return new JSONObject().put("rows",rows).put("rejected",rejected).put("ignored",ignored).put("next_pages",pages);
+ JSONArray confirmed=new JSONArray(),completed=new JSONArray();for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);if("confirmed".equals(row.optString("status")))confirmed.put(row);if("completed".equals(row.optString("status"))&&completed.length()<10)completed.put(row);}return new JSONObject().put("confirmed_on_page",confirmed).put("completed_first_10",completed).put("rows",rows).put("rejected",rejected).put("ignored",ignored).put("next_pages",pages);
  }
 }
