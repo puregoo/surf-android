@@ -1,0 +1,31 @@
+package org.surfandroid.app;
+import android.content.*;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.webkit.WebView;
+import org.json.*;
+final class BookingPhoneResolver {
+ private static final long TTL=86400000L;
+ private static boolean busy;
+ private static SQLiteDatabase open(Context c){
+ SQLiteDatabase db=c.openOrCreateDatabase("surf-booking-contacts.sqlite",Context.MODE_PRIVATE,null);
+ db.execSQL("CREATE TABLE IF NOT EXISTS booking_contacts(account_id TEXT NOT NULL,booking_id TEXT NOT NULL,phone TEXT,verified_at INTEGER NOT NULL DEFAULT 0,retry_at INTEGER NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'pending',PRIMARY KEY(account_id,booking_id))");return db;
+ }
+ static String normalize(String s){if(s==null||!s.matches("[+0-9 ()\\s\\u00a0\\u202f-]+"))return null;String d=s.replaceAll("[^0-9]","");return d.length()==11&&(d.startsWith("7")||d.startsWith("8"))?"+7"+d.substring(1):null;}
+ static void observe(Context c,JSONObject row){
+ String account=ObservedEvent.verifiedAccount(),id=row.optString("id");if(account==null||!id.matches("[0-9]{1,32}"))return;
+ String phone=null;JSONArray clients=row.optJSONArray("clients");if(clients!=null)for(int i=0;i<clients.length();i++){JSONObject client=clients.optJSONObject(i);if(client==null)continue;String n=normalize(client.optString("phone"));if(n!=null){if(phone!=null&&!phone.equals(n))return;phone=n;}}
+ try(SQLiteDatabase db=open(c)){db.execSQL("INSERT OR IGNORE INTO booking_contacts(account_id,booking_id) VALUES(?,?)",new Object[]{account,id});if(phone!=null)save(db,account,id,phone);}
+ }
+ private static void save(SQLiteDatabase db,String account,String id,String phone){db.execSQL("UPDATE booking_contacts SET phone=?,verified_at=?,retry_at=0,attempts=0,state='resolved' WHERE account_id=? AND booking_id=?",new Object[]{phone,System.currentTimeMillis(),account,id});}
+ static void tick(Context c){
+ if(busy||BrowserSession.busy())return;String account=ObservedEvent.verifiedAccount();if(account==null)return;long token=ObservedEvent.generation(),now=System.currentTimeMillis();String id;int attempts;
+ try(SQLiteDatabase db=open(c);Cursor q=db.rawQuery("SELECT booking_id,attempts FROM booking_contacts WHERE account_id=? AND retry_at<=? AND (phone IS NULL OR verified_at<?) ORDER BY retry_at,booking_id LIMIT 1",new String[]{account,Long.toString(now),Long.toString(now-TTL)})){if(!q.moveToFirst())return;id=q.getString(0);attempts=q.getInt(1);db.execSQL("UPDATE booking_contacts SET retry_at=?,attempts=attempts+1,state='pending' WHERE account_id=? AND booking_id=?",new Object[]{now+Math.min(3600000L,30000L*(1L<<Math.min(7,attempts))),account,id});}
+ WebView v=BrowserSession.get(c);String url=v.getUrl();if(url==null||!url.startsWith("https://www.avito.ru/"))return;
+ busy=true;String slot="__surfPhone"+java.util.UUID.randomUUID().toString().replace("-","");
+ String js="(()=>{const k="+JSONObject.quote(slot)+";window[k]=null;fetch('/api/2/serviceBooking/getPhoneNumber',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:"+JSONObject.quote(id)+"})}).then(async r=>{if(!r.ok){window[k]={http:r.status};return}const t=await r.text();window[k]=t.length<=16384?JSON.parse(t):{error:true}}).catch(()=>window[k]={error:true});return true})()";
+ android.os.Handler h=new android.os.Handler(android.os.Looper.getMainLooper());
+ v.evaluateJavascript(js,ignored->{});
+ h.postDelayed(new Runnable(){int polls;public void run(){if(!ObservedEvent.matchesSession(account,token)||++polls>20){busy=false;return;}v.evaluateJavascript("(()=>{const k="+JSONObject.quote(slot)+",r=window[k];if(r)delete window[k];return r||null})()",raw->{if(!ObservedEvent.matchesSession(account,token)){busy=false;return;}if(raw==null||"null".equals(raw)){h.postDelayed(this,500);return;}try{JSONObject o=new JSONObject(raw);JSONObject content=o.getJSONObject("success").getJSONObject("content");String phone=normalize(content.optString("phone"));if(id.equals(content.optString("orderId"))&&phone!=null)try(SQLiteDatabase db=open(c)){save(db,account,id,phone);}}catch(Exception ignored){}finally{busy=false;}});}},500);
+ }
+}
