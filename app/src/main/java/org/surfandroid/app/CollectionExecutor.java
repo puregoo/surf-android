@@ -20,7 +20,7 @@ final class CollectionExecutor {
  }
  }
  private void startMessages(CollectionScheduler.Task task){
- if(!task.target.matches("(u2i|u2u)-[A-Za-z0-9_-]{1,128}"))return;
+ if(!task.target.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}"))return;
  CollectionScheduler q=new CollectionScheduler(context);
  String checkpoint;
  try{checkpoint=q.checkpoint(task.account,task.target);}finally{q.close();}
