@@ -35,6 +35,10 @@ final class CollectionScheduler {
  zip.closeEntry();q.db.setTransactionSuccessful();
  }finally{q.db.endTransaction();}}finally{q.close();}
  }
+ synchronized void saveBookings(Task task,org.json.JSONArray rows,boolean completePage)throws org.json.JSONException{
+ db.execSQL("CREATE TABLE IF NOT EXISTS bookings(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
+ db.beginTransaction();try{for(int i=0;i<rows.length();i++){org.json.JSONObject row=rows.getJSONObject(i);db.execSQL("INSERT OR REPLACE INTO bookings VALUES(?,?,?)",new Object[]{task.account,row.getString("id"),row.toString()});}if(completePage)complete(task);db.setTransactionSuccessful();}finally{db.endTransaction();}
+ }
  synchronized void close(){db.close();}
  static final class Task{final String account,kind,target;final long revision;Task(String a,String k,String t,long r){account=a;kind=k;target=t;revision=r;}}
 }
