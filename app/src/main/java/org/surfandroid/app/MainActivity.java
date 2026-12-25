@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
  if(!SurfCoreService.running&&profiles.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(MainActivity.this),ok->{BrowserSession.health=ok?"JS OK":"JS timeout/error";status.setText("Passive | "+BrowserSession.health);});
  h.postDelayed(this,profiles.interval()*1000L);
  }};
- @Override public void onCreate(Bundle b){super.onCreate(b);ResearchLog.init(this);profiles=new ProfileManager(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff101319);
+ @Override public void onCreate(Bundle b){super.onCreate(b);ResearchLog.init(this);ResearchLog.add("LIFECYCLE","activity.create");profiles=new ProfileManager(this);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff101319);
  root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i.consumeSystemWindowInsets();});
  LinearLayout bar=new LinearLayout(this);status=new TextView(this);status.setTextColor(0xffaab5c5);status.setPadding(dp(6),0,dp(6),0);status.setTextSize(11);
  button(bar,"‹ Назад",()->{WebView w=BrowserSession.get(this);if(w.canGoBack())w.goBack();});
@@ -71,8 +71,8 @@ public class MainActivity extends Activity {
  Spinner s=new Spinner(this);s.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"15 seconds","60 seconds","300 seconds"}));s.setSelection(profiles.interval()==15?0:profiles.interval()==300?2:1);l.addView(s);
  new AlertDialog.Builder(this).setTitle("Surf settings").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{profiles.setWakeLock(wake.isChecked());profiles.save(a.isChecked(),j.isChecked(),r.isChecked(),new int[]{15,60,300}[s.getSelectedItemPosition()]);applyProfile();}).show();}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==71&&result==RESULT_OK&&data!=null&&data.getData()!=null){android.net.Uri uri=data.getData();new Thread(()->{try{ResearchLog.export(this,uri);runOnUiThread(()->Toast.makeText(this,"Файл сохранён",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Ошибка экспорта",Toast.LENGTH_LONG).show());}},"surf-export").start();}}
- @Override protected void onResume(){super.onResume();BrowserSession.attach(this,root);applyProfile();h.removeCallbacks(tick);h.post(tick);h.removeCallbacks(logTick);if(logPanel.getVisibility()==android.view.View.VISIBLE)h.post(logTick);}
- @Override protected void onPause(){h.removeCallbacks(tick);h.removeCallbacks(logTick);monitor.cancel();CookieManager.getInstance().flush();super.onPause();}
- @Override protected void onStop(){BrowserSession.background(root,profiles.active());super.onStop();}
+ @Override protected void onResume(){super.onResume();ResearchLog.add("LIFECYCLE","activity.resume");BrowserSession.attach(this,root);applyProfile();h.removeCallbacks(tick);h.post(tick);h.removeCallbacks(logTick);if(logPanel.getVisibility()==android.view.View.VISIBLE)h.post(logTick);}
+ @Override protected void onPause(){ResearchLog.add("LIFECYCLE","activity.pause");h.removeCallbacks(tick);h.removeCallbacks(logTick);monitor.cancel();CookieManager.getInstance().flush();super.onPause();}
+ @Override protected void onStop(){ResearchLog.add("LIFECYCLE","activity.stop active="+profiles.active());BrowserSession.background(root,profiles.active());super.onStop();}
  @Override public void onBackPressed(){if(BrowserSession.busy())return;WebView w=BrowserSession.get(this);if(w.canGoBack())w.goBack();else super.onBackPressed();}
 }
