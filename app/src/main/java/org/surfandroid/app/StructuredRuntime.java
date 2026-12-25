@@ -23,7 +23,7 @@ final class StructuredRuntime {
  private Object pageMore(JSONObject o)throws JSONException{for(String path:new String[]{rules.getString("more"),"has_more","pagination.hasMore","pagination.has_more","pageInfo.hasNextPage","page_info.has_next_page"}){Object v=at(o,path);if(v instanceof Boolean)return v;}return null;}
  private static String str(Object v){return v instanceof String&&!((String)v).isEmpty()?(String)v:null;}
  private static String identifier(Object v){if(v instanceof Integer||v instanceof Long)return v.toString();return str(v);}
- private static boolean channel(String s){return s!=null&&s.matches("(u2i|u2u)-[A-Za-z0-9_-]{1,128}");}
+ private static boolean channel(String s){return s!=null&&s.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}");}
  private static Integer count(Object v){if(!(v instanceof Number))return null;double n=((Number)v).doubleValue();return n>=0&&n<=Integer.MAX_VALUE&&n==Math.floor(n)?(int)n:null;}
  JSONObject parse(JSONObject payload,String kind,String channelId)throws JSONException{
  if(!kind.equals("messages")&&!kind.equals("dialogs")&&!kind.equals("counters"))throw new JSONException("Kind");
