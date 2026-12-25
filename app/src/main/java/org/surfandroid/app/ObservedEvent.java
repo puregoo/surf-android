@@ -23,7 +23,7 @@ final class ObservedEvent {
  private static final Map<String,Set<String>> authoritative=new HashMap<>();
  private static final LinkedHashMap<String,JSONObject> merged=new LinkedHashMap<>(16,.75f,true);
  static synchronized void scope(String verifiedAccount){if(!java.util.Objects.equals(verifiedAccount,account)){reset();DiagnosticLog.clear();}account=verifiedAccount;documentVerified=verifiedAccount!=null;notifySession();}
- static synchronized void documentChanged(){generation++;documentVerified=false;if(account==null){reset();}notifySession();}
+ static synchronized void documentChanged(){generation++;notifySession();}
  static synchronized boolean authenticated(){return documentVerified&&account!=null;}
  static synchronized boolean applyAccount(String candidate){String valid=candidate!=null&&candidate.matches("[A-Za-z0-9_-]{1,128}")?candidate:null;boolean changed=!java.util.Objects.equals(valid,account);scope(valid);if(changed)DiagnosticLog.add("CORE",valid==null?"Account identity unavailable":"Account context established or changed");return valid!=null;}
  private static final ConversationIndex index=new ConversationIndex();
