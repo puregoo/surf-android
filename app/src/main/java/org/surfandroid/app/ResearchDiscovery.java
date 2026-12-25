@@ -9,13 +9,14 @@ final class ResearchDiscovery {
  private static final Map<String,Set<String>> paths=new LinkedHashMap<>();
  static void action(JSONObject a){
  if(!BuildConfig.DEBUG)return;
+ ResearchCatalog.action(a);
  try{ResearchLog.add("RESEARCH",new JSONObject().put("kind","scenario_step_candidate").put("action",a).put("trusted",false).toString());}catch(JSONException ignored){}
  }
  static void network(JSONObject e){
  if(!BuildConfig.DEBUG)return;
  try{
  String endpoint=e.getString("endpoint");
- Set<String> current=new TreeSet<>();walk(e.opt("shape"),"$",current,0);
+ Set<String> current=new TreeSet<>();walk(e.opt("shape"),"$",current,0);ResearchCatalog.network(e,current);
  Set<String> old=paths.get(endpoint);
  if(old==null||!old.equals(current)){
  JSONObject report=new JSONObject().put("kind","schema_variant").put("endpoint",endpoint).put("paths",new JSONArray(current));
