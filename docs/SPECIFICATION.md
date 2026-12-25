@@ -115,3 +115,17 @@ P1: commands, leases/start/results/reconciliation, agent API, auto-confirm polic
 P2: health, дополнительные сущности, backups, receiver migration, scaling.
 Для интеграции предоставить HTTPS bootstrap/receiver URLs, DER public key, secure credentials provisioning, OpenAPI 3.1, JSON fixtures, deployment instructions, test report.
 Вести локальный ROADMAP.md в каждом репозитории. Не изменять Android из серверного контура. Форматы bootstrap и batch сверены с Android BootstrapClient/ServerAssignment/SyncEngine; модели объектов частично реализованы, account verification и booking normalization не завершены; команды и дополнительные события — целевой контракт.
+
+
+## Profile availability (planned agent contract)
+
+One calendar per verified account_id. Collect seller availability using the unique 900-second technical service, every four hours and on explicit agent refresh. Editing availability is booking-specific and MUST NOT replace the profile calendar.
+
+Event type `availability.observed`: account_id, observed_at_ms, slot_seconds=900, from, to (Unix seconds), intervals (sorted disjoint half-open [start,end] Unix-second pairs), slot_count. A successful complete snapshot replaces the previous snapshot atomically; failed or truncated responses never replace it. Missing or stale coverage is unknown, not unavailable. No reservation or guarantee is implied.
+
+Agent methods (target contract, not yet deployed):
+- availability.get(account_id, from, to, duration_minutes): candidate starts on the 900-second grid whose entire duration fits within a free interval and requested range.
+- availability.check(account_id, start, duration_minutes): available/unavailable/unknown with observed_at_ms.
+- availability.next(account_id, from, to, duration_minutes): first candidate or null with coverage status.
+- availability.refresh(account_id, command_id): authenticated asynchronous refresh, coalesced per account, result reports snapshot timestamp or failure. No booking mutation.
+All timestamps are Unix seconds except observed_at_ms. Responses include coverage and freshness; snapshots older than four hours are stale. Booking rescheduling must revalidate using the booking-specific edit form before submission. Agent authorization is account-scoped.
