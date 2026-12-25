@@ -9,7 +9,7 @@ final class ResearchLog {
  static synchronized void add(String category,String message){
  if(file==null||!("ACTION".equals(category)||"RESEARCH".equals(category)||"LIFECYCLE".equals(category)))return;
  try{
- byte[] bytes=(new org.json.JSONObject().put("observation_id",java.util.UUID.randomUUID().toString()).put("time_ms",System.currentTimeMillis()).put("elapsed_ms",android.os.SystemClock.elapsedRealtime()).put("pid",android.os.Process.myPid()).put("category",category).put("detail",message).toString()+"\n").getBytes(StandardCharsets.UTF_8);
+ byte[] bytes=(new org.json.JSONObject().put("observation_id",java.util.UUID.randomUUID().toString()).put("time_ms",System.currentTimeMillis()).put("elapsed_ms",android.os.SystemClock.elapsedRealtime()).put("pid",android.os.Process.myPid()).put("build_revision",BuildConfig.BUILD_REVISION).put("category",category).put("detail",message).toString()+"\n").getBytes(StandardCharsets.UTF_8);
  if(bytes.length>LIMIT)return;
  if(file.length()+bytes.length>LIMIT){File previous=new File(file.getParentFile(),"surf-research.previous.jsonl");if(previous.exists()&&!previous.delete())return;if(!file.renameTo(previous))return;}
  try(FileOutputStream out=new FileOutputStream(file,true)){out.write(bytes);}
