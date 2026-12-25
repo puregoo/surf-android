@@ -104,7 +104,7 @@ public final class BrowserSession {
  @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){ResearchLog.add("LIFECYCLE","renderer.gone crash="+d.didCrash()+" priority="+d.rendererPriorityAtExit());
  recoverRenderer(v);return true;
  }
- });BookingResearch.install(web);web.loadUrl(AccountResolver.URL);return web;
+ });BookingResearch.install(web);web.loadUrl(localFixture?HOME:AccountResolver.URL);return web;
  }
  static void recoverRenderer(WebView v){
  if(v!=web)return;
