@@ -12,6 +12,13 @@ final class AccountIdentityResearch {
  };
  for(const name of ['__NEXT_DATA__','__INITIAL_STATE__','__PRELOADED_STATE__']){try{const d=Object.getOwnPropertyDescriptor(window,name);if(d&&'value' in d)walk(d.value,name,0)}catch(e){}}
  for(const el of document.querySelectorAll('script[type="application/json"]')){try{if(el.textContent.length<=524288)walk(JSON.parse(el.textContent),'json_script',0)}catch(e){}}
+ // Only explicitly public profile caches; never inspect credential/session stores.
+ for(const source of ['localStorage','sessionStorage']){
+  try{const store=window[source];for(const key of ['publicProfile','public_profile','profilePublicData','publicUserProfile']){
+   const raw=store.getItem(key);if(raw===null||raw.length>524288)continue;
+   try{walk(JSON.parse(raw),source+'.'+key,0)}catch(e){}
+  }}catch(e){}
+ }
  return hits;
  })
  """;}
