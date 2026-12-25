@@ -119,7 +119,7 @@ P2: health, дополнительные сущности, backups, receiver mig
 
 ## Profile availability (planned agent contract)
 
-One calendar per verified account_id. Collect seller availability using the unique 900-second technical service, every four hours and on explicit agent refresh. Editing availability is booking-specific and MUST NOT replace the profile calendar.
+One calendar per verified account_id. Collect seller availability using the first available 900-second service in response order, every four hours and on explicit agent refresh. Editing availability is booking-specific and MUST NOT replace the profile calendar.
 
 Event type `availability.observed`: account_id, observed_at_ms, slot_seconds=900, from, to (Unix seconds), intervals (sorted disjoint half-open [start,end] Unix-second pairs), slot_count. A successful complete snapshot replaces the previous snapshot atomically; failed or truncated responses never replace it. Missing or stale coverage is unknown, not unavailable. No reservation or guarantee is implied.
 
