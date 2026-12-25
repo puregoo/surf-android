@@ -5,12 +5,12 @@ import org.json.*;
 final class BookingResearch {
  private static boolean active;
  private static String session;
- static void start(WebView web){if(!BuildConfig.DEBUG)return;active=true;session=java.util.UUID.randomUUID().toString();ResearchLog.add("RESEARCH","booking research started "+session);web.loadUrl("https://www.avito.ru/service/booking");}
+ static void start(WebView web){if(!BuildConfig.DEBUG)return;active=true;session=java.util.UUID.randomUUID().toString();ResearchLog.add("RESEARCH","booking research started "+session);web.loadUrl("https://www.avito.ru/service/bookings");}
  static void install(WebView web){
  if(!BuildConfig.DEBUG)return;
  if(!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)||!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)){ResearchLog.add("RESEARCH","Early capture unsupported");return;}
  java.util.Set<String> origins=new java.util.HashSet<>(java.util.Arrays.asList("https://www.avito.ru","https://m.avito.ru"));
- WebViewCompat.addWebMessageListener(web,"surfBookingResearch",origins,(view,message,origin,main,reply)->{if(!active||!main)return;String raw=message.getData();if(raw==null||raw.length()>524288)return;try{JSONObject row=new JSONObject(raw);row.put("research_session",session);ResearchLog.add("RESEARCH",row.toString());}catch(JSONException ignored){}});
+ WebViewCompat.addWebMessageListener(web,"surfBookingResearch",origins,(view,message,origin,main,reply)->{if(!active||!main)return;String raw=message.getData();if(raw==null||raw.length()>524288)return;try{JSONObject row=new JSONObject(raw);row.put("research_session",session);ResearchLog.add("RESEARCH",row.toString());JSONObject data=row.optJSONObject("data");if("booking_response".equals(row.optString("kind"))&&data!=null&&data.optInt("status")==200&&"/api/2/serviceBooking/orders".equals(data.optString("path"))&&data.optJSONObject("body")!=null){try{ResearchStore.accept(view.getContext(),new JSONObject().put("endpoint",data.getString("path")).put("payload",data.getJSONObject("body")));}catch(Exception e){DiagnosticLog.add("WARN","Booking normalization failed");}}}catch(JSONException ignored){}});
  WebViewCompat.addDocumentStartJavaScript(web,script(),origins);
  }
  static String script(){return """
