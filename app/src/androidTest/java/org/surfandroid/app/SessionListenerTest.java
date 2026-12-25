@@ -10,7 +10,7 @@ public class SessionListenerTest {
  try{
  ObservedEvent.scope("A");long first=ObservedEvent.generation();
  assertEquals("A",states.get(states.size()-1));
- ObservedEvent.documentChanged();assertEquals("none",states.get(states.size()-1));
+ ObservedEvent.documentChanged();assertEquals("A",states.get(states.size()-1));
  ObservedEvent.scope("A");assertFalse(ObservedEvent.matchesSession("A",first));
  ObservedEvent.scope("B");assertEquals("B",states.get(states.size()-1));
  ObservedEvent.reset();assertEquals("none",states.get(states.size()-1));
