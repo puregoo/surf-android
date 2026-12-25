@@ -9,8 +9,13 @@ final class ResearchCatalog {
  private static final Map<String,Integer> samples=new LinkedHashMap<>();
  private static final ArrayDeque<JSONObject> changes=new ArrayDeque<>(),timeline=new ArrayDeque<>();
  private static JSONObject lastAction;
- private static <T> void put(Map<String,T> map,String key,T value,int limit){map.put(key,value);while(map.size()>limit)map.remove(map.keySet().iterator().next());}
- private static void append(ArrayDeque<JSONObject> q,JSONObject row){q.addLast(row);while(q.size()>512)q.removeFirst();}
+ private static android.database.sqlite.SQLiteDatabase db;
+ static synchronized void init(android.content.Context context){if(!BuildConfig.DEBUG||db!=null)return;db=context.openOrCreateDatabase("surf-catalog.sqlite",0,null);db.execSQL("CREATE TABLE IF NOT EXISTS catalog (bucket TEXT NOT NULL, k TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(bucket,k))");try(android.database.Cursor cursor=db.rawQuery("SELECT bucket,k,payload FROM catalog ORDER BY rowid",null)){while(cursor.moveToNext()){String bucket=cursor.getString(0),key=cursor.getString(1),value=cursor.getString(2);try{switch(bucket){case "fields":fields.put(key,new JSONObject(value));break;case "samples":samples.put(key,Integer.parseInt(value));break;case "entities":entities.put(key,new JSONObject(value));break;case "edges":edges.put(key,new JSONObject(value));break;case "scenarios":scenarios.put(key,new JSONObject(value));break;case "changes":changes.add(new JSONObject(value));break;case "timeline":timeline.add(new JSONObject(value));break;}}catch(Exception ignored){}}}}
+ private static String bucket(Object map){return map==fields?"fields":map==samples?"samples":map==entities?"entities":map==edges?"edges":"scenarios";}
+ private static void save(String bucket,String key,Object value){if(db!=null)db.execSQL("INSERT OR REPLACE INTO catalog VALUES(?,?,?)",new Object[]{bucket,key,value.toString()});}
+ private static void remove(String bucket,String key){if(db!=null)db.delete("catalog","bucket=? AND k=?",new String[]{bucket,key});}
+ private static <T> void put(Map<String,T> map,String key,T value,int limit){map.put(key,value);save(bucket(map),key,value);while(map.size()>limit){String old=map.keySet().iterator().next();map.remove(old);remove(bucket(map),old);}}
+ private static void append(ArrayDeque<JSONObject> q,JSONObject row){try{row.put("record_id",UUID.randomUUID().toString());}catch(JSONException ignored){}String bucket=q==changes?"changes":"timeline";q.addLast(row);save(bucket,row.optString("record_id"),row);while(q.size()>512)remove(bucket,q.removeFirst().optString("record_id"));}
  static synchronized void action(JSONObject a){try{if(!"click".equals(a.optString("kind")))return;lastAction=new JSONObject(a.toString()).put("trace_id",UUID.randomUUID().toString()).put("session",session);append(timeline,lastAction);}catch(JSONException ignored){}}
  static synchronized void network(JSONObject e,Set<String> paths){try{
  String endpoint=e.getString("endpoint");put(samples,endpoint,samples.getOrDefault(endpoint,0)+1,128);
@@ -29,9 +34,9 @@ final class ResearchCatalog {
  JSONObject old=entities.get(key),merged=old==null?new JSONObject():new JSONObject(old.toString());Iterator<String> it=safe.keys();while(it.hasNext()){String f=it.next();Object v=safe.get(f);if(old!=null&&old.has(f)&&!Objects.equals(old.opt(f),v))append(changes,new JSONObject().put("entity",key).put("field",f).put("before",old.get(f)).put("after",v).put("time_ms",System.currentTimeMillis()));merged.put(f,v);}put(entities,key,merged,2048);
  for(String f:new String[]{"conversation_id","listing_id","participant_id","sender_id","client_id","provider_id","last_message_id"}){String v=safe.optString(f);if(v.matches("[A-Za-z0-9_-]{1,160}")){String edge=key+":"+f+":"+v;put(edges,edge,new JSONObject().put("from",key).put("relation",f).put("target_id",v).put("account_id",verified?account:JSONObject.NULL).put("research_scope",verified?JSONObject.NULL:session).put("confidence","candidate"),4096);}}
  }catch(JSONException ignored){}}
- static synchronized void clear(){fields.clear();samples.clear();entities.clear();edges.clear();scenarios.clear();changes.clear();timeline.clear();lastAction=null;}
+ static synchronized void clear(){if(db!=null)db.delete("catalog",null,null);fields.clear();samples.clear();entities.clear();edges.clear();scenarios.clear();changes.clear();timeline.clear();lastAction=null;}
  static synchronized void export(ZipOutputStream zip)throws IOException{
- try{write(zip,"manifest.json",new JSONObject().put("schema_version",2).put("session",session).put("scope","current_process_bounded").put("scenario_execution",false));
+ try{write(zip,"manifest.json",new JSONObject().put("schema_version",2).put("session",session).put("scope","persistent_bounded").put("scenario_execution",false));
  JSONArray stats=new JSONArray();for(JSONObject f:fields.values())stats.put(new JSONObject(f.toString()).put("endpoint_samples",samples.getOrDefault(f.optString("endpoint"),0)));
  write(zip,"network/field_statistics.json",stats);write(zip,"entities/catalog.json",new JSONObject(entities));write(zip,"entities/relationships.json",new JSONArray(edges.values()));write(zip,"entities/changes.json",new JSONArray(changes));write(zip,"scenarios/candidates.json",new JSONArray(scenarios.values()));write(zip,"scenarios/timeline.json",new JSONArray(timeline));
  }catch(JSONException e){throw new IOException(e);}
