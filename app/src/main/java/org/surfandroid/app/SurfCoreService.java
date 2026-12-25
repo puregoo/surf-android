@@ -19,7 +19,12 @@ public final class SurfCoreService extends Service {
  }catch(Exception e){DiagnosticLog.add("CORE","Sync disabled: trusted bootstrap configuration unavailable");return null;}
  }
  private final Handler h=new Handler(Looper.getMainLooper());
- private long nextCollection;
+ private long nextCollection,lastTick,lastUptime;
+ private void lifecycle(String detail){ResearchLog.add("LIFECYCLE",detail);}
+ @Override public void onTrimMemory(int level){super.onTrimMemory(level);lifecycle("service.trim_memory level="+level);}
+ @Override public void onLowMemory(){super.onLowMemory();lifecycle("service.low_memory");}
+ @Override public void onTaskRemoved(Intent root){lifecycle("service.task_removed");super.onTaskRemoved(root);}
+ private void previousExit(){if(android.os.Build.VERSION.SDK_INT>=30){try{for(ApplicationExitInfo e:getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(getPackageName(),0,3))lifecycle("process.exit pid="+e.getPid()+" reason="+e.getReason()+" time="+e.getTimestamp()+" pss_kb="+e.getPss());}catch(Exception ignored){}}}
  private CollectionExecutor collector;
  static void unreadChanged(){}
  static void newBooking(){}
@@ -31,12 +36,14 @@ public final class SurfCoreService extends Service {
  private final Runnable tick=new Runnable(){public void run(){
  if(!running)return;
  ProfileManager p=new ProfileManager(SurfCoreService.this);
+ long elapsed=SystemClock.elapsedRealtime(),uptime=SystemClock.uptimeMillis();PowerManager pm=getSystemService(PowerManager.class);
  power.apply(p.wakeLock()&&p.heartbeat()&&!BrowserSession.busy());
- if(p.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(SurfCoreService.this),ok->{power.release();BrowserSession.health=ok?"JS OK":"JS timeout/error";notifyState();});
+ lifecycle("service.tick elapsed_gap="+(lastTick==0?0:elapsed-lastTick)+" sleep_gap="+(lastTick==0?0:Math.max(0,elapsed-lastTick-(uptime-lastUptime)))+" interactive="+pm.isInteractive()+" idle="+pm.isDeviceIdleMode()+" wake_lock="+power.held()+" detached="+BrowserSession.detached()+" pss_kb="+android.os.Debug.getPss());lastTick=elapsed;lastUptime=uptime;
+ if(p.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(SurfCoreService.this),ok->{lifecycle("webview.probe ok="+ok+" wake_lock="+power.held());power.release();BrowserSession.health=ok?"JS OK":"JS timeout/error";notifyState();});
  collect();
  h.postDelayed(this,p.interval()*1000L);
  }};
- @Override public void onCreate(){super.onCreate();ResearchLog.init(this);collector=new CollectionExecutor(this);sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
+ @Override public void onCreate(){super.onCreate();ResearchLog.init(this);lifecycle("service.create");previousExit();try(ActionQueue q=new ActionQueue(this)){q.recoverInterrupted();}collector=new CollectionExecutor(this);sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
  private Notification notification(){
  PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,SurfCoreService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -44,11 +51,11 @@ public final class SurfCoreService extends Service {
  }
  private void notifyState(){if(running)getSystemService(NotificationManager.class).notify(1,notification());}
  @Override public int onStartCommand(Intent intent,int flags,int id){
- ProfileManager p=new ProfileManager(this);
+ lifecycle("service.start restart="+(intent==null)+" flags="+flags);ProfileManager p=new ProfileManager(this);
  if(intent!=null&&STOP.equals(intent.getAction())){p.save(false,p.heartbeat(),p.recovery(),p.interval());stopSelf();return START_NOT_STICKY;}
  if(!p.active()){stopSelf();return START_NOT_STICKY;}
  running=true;startForeground(1,notification());BrowserSession.get(this);h.removeCallbacks(tick);h.post(tick);if(sync!=null)ObservedEvent.setSessionListener(sync::session);return START_STICKY;
  }
- @Override public void onDestroy(){running=false;ObservedEvent.setSessionListener(null);if(sync!=null)sync.close();ObservedEvent.setSink(null);if(eventSink!=null)eventSink.close();power.release();h.removeCallbacksAndMessages(null);monitor.cancel();BrowserSession.releaseIfDetached();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){lifecycle("service.destroy");running=false;ObservedEvent.setSessionListener(null);if(sync!=null)sync.close();ObservedEvent.setSink(null);if(eventSink!=null)eventSink.close();power.release();h.removeCallbacksAndMessages(null);monitor.cancel();BrowserSession.releaseIfDetached();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }
