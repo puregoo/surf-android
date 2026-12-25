@@ -15,6 +15,8 @@ final class AvailabilityCollector {
  static void refresh(Context c,ValueCallback<String> done){
  if(busy||BrowserSession.busy()){done.onReceiveValue("Календарь: браузер занят");return;}
  busy=true;
+ final String expectedAccount=ObservedEvent.verifiedAccount();
+ nextAttempt=android.os.SystemClock.elapsedRealtime()+60000L;
  String js="""
  (async()=>{const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),12000);
  let stage='profile';try{const identity=()=>{const n=document.querySelectorAll('[data-marker="basic_info_v2/info/meta/1/left"]');if(location.pathname!=='/profile/extended'||n.length!==1)return null;const t=n[0].textContent.trim();return /^ID[ :]+[0-9 ]+$/.test(t.replace(/\\s/g,' '))?t.replace(/[^0-9]/g,''):null};let account=null;for(let i=0;i<20&&!account;i++){account=identity();if(!account)await new Promise(r=>setTimeout(r,250))}if(!account)throw Error('account');const post=async body=>{const r=await fetch('/api/2/serviceBooking/form',{method:'POST',credentials:'same-origin',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('http');const t=await r.text();if(t.length>524288)throw Error('size');return JSON.parse(t)};
@@ -27,12 +29,14 @@ final class AvailabilityCollector {
  """;
  boolean accepted=BrowserSession.executeLocal(c,AccountResolver.URL,js,value->{try{
  if(value==null)throw new JSONException("scenario");
- JSONObject envelope=new JSONObject(new JSONArray(value).getString(0));if(envelope.has("error_stage")){String stage=envelope.getString("error_stage"),code=envelope.optString("error_code");ResearchLog.add("RESEARCH",new JSONObject().put("scenario","availability.refresh").put("stage",stage).put("error",code).toString());done.onReceiveValue("Календарь: "+stage+" / "+code);return;}String account=envelope.getString("account");if(!account.matches("[0-9]{1,32}"))throw new JSONException("account");
+ JSONObject envelope=new JSONObject(new JSONArray(value).getString(0));if(envelope.has("error_stage")){String stage=envelope.getString("error_stage"),code=envelope.optString("error_code");ResearchLog.add("RESEARCH",new JSONObject().put("scenario","availability.refresh").put("stage",stage).put("error",code).toString());done.onReceiveValue("Календарь: "+stage+" / "+code);return;}String account=envelope.getString("account");if(!account.matches("[0-9]{1,32}")||expectedAccount==null||!expectedAccount.equals(account)||!account.equals(ObservedEvent.verifiedAccount()))throw new JSONException("account");
  String raw=envelope.toString();
  JSONObject response=new JSONObject(raw);long now=System.currentTimeMillis();JSONObject catalog=ServiceCatalog.parse(response.getJSONArray("services"),account,now);JSONObject calendar=AvailabilityEngine.parse(response.getJSONObject("calendar"),now).put("account_id",account).put("type","availability.observed");try(SQLiteDatabase db=open(c)){db.beginTransaction();try{db.execSQL("INSERT OR REPLACE INTO calendars VALUES(?,?,?)",new Object[]{account,now,calendar.toString()});db.execSQL("INSERT OR REPLACE INTO service_catalog VALUES(?,?,?)",new Object[]{account,now,catalog.toString()});for(JSONObject event:new JSONObject[]{catalog,calendar})db.execSQL("INSERT OR REPLACE INTO pending_sync VALUES(?,?,?)",new Object[]{account,event.getString("type"),event.toString()});db.setTransactionSuccessful();}finally{db.endTransaction();}}
  nextAttempt=android.os.SystemClock.elapsedRealtime()+14400000L;
+ ResearchLog.add("RESEARCH",new JSONObject().put("scenario","availability.refresh").put("stage","saved").put("slot_count",calendar.getInt("slot_count")).put("service_count",catalog.getJSONArray("services").length()).toString());
+ flush(c,account);
  done.onReceiveValue("Услуг: "+catalog.getJSONArray("services").length()+"; слотов: "+calendar.getInt("slot_count")+"; сохранено локально");
- }catch(Exception e){DiagnosticLog.add("WARN","Calendar scenario failed: "+e.getClass().getSimpleName());done.onReceiveValue("Календарь: не удалось проверить профиль или получить данные");}finally{busy=false;}});
+ }catch(Exception e){DiagnosticLog.add("WARN","Calendar scenario failed: "+e.getClass().getSimpleName());ResearchLog.add("RESEARCH","availability.refresh callback failure: "+e.getClass().getSimpleName());done.onReceiveValue("Календарь: не удалось проверить профиль или получить данные");}finally{busy=false;}});
  if(!accepted){busy=false;done.onReceiveValue("Календарь: очередь браузера занята");}
  }
 }
