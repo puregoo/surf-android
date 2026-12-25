@@ -97,14 +97,14 @@ public final class BrowserSession {
  }
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!(taskUrl!=null&&!restoring?sameHost(r.getUrl().toString(),taskUrl):platform.allowsNavigation(r.getUrl()));}
  @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(v==web){navigationId++;if(BuildConfig.DEBUG)DiagnosticLog.add("ACTION","navigation.start id="+navigationId+" page="+pageKind(url)+" source="+(busy()?"scenario":"browser"));observer.abandon();}}
- @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();DiagnosticLog.add("WEB","Page loaded");if(v!=web)return;if(BuildConfig.DEBUG)DiagnosticLog.add("ACTION","navigation.finish id="+navigationId+" page="+pageKind(url));if(taskDone==null){if(!localFixture&&platform.allowsNavigation(Uri.parse(url))&&url.equals(v.getUrl())){observer.start(v);if(BuildConfig.DEBUG){long nav=navigationId;for(long delay:new long[]{1500,5000,15000})handler.postDelayed(()->{if(nav==navigationId&&v==web&&url.equals(v.getUrl())&&!busy())DomInspector.inspect(v);},delay);}}return;}
+ @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();DiagnosticLog.add("WEB","Page loaded");if(v!=web)return;if(taskDone==null&&AccountResolver.URL.equals(url)&&url.equals(v.getUrl()))AccountResolver.observeProfile(v);if(BuildConfig.DEBUG)DiagnosticLog.add("ACTION","navigation.finish id="+navigationId+" page="+pageKind(url));if(taskDone==null){if(!localFixture&&platform.allowsNavigation(Uri.parse(url))&&url.equals(v.getUrl())){observer.start(v);if(BuildConfig.DEBUG){long nav=navigationId;for(long delay:new long[]{1500,5000,15000})handler.postDelayed(()->{if(nav==navigationId&&v==web&&url.equals(v.getUrl())&&!busy())DomInspector.inspect(v);},delay);}}return;}
  if(restoring){if(restoreUrl.equals(url)&&url.equals(v.getUrl())){v.scrollTo(scrollX,scrollY);complete(result);if(!localFixture&&taskDone==null&&platform.allowsNavigation(Uri.parse(url)))observer.start(v);}return;}
  if(!executing&&url.equals(taskUrl)&&url.equals(v.getUrl())){executing=true;runStep(v,generation);}}
  @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){if(v==web&&taskDone!=null&&request.isForMainFrame()&&request.getUrl().toString().equals(restoring?restoreUrl:taskUrl)){if(restoring)complete(null);else restore(null);}}
  @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){ResearchLog.add("LIFECYCLE","renderer.gone crash="+d.didCrash()+" priority="+d.rendererPriorityAtExit());
  recoverRenderer(v);return true;
  }
- });BookingResearch.install(web);web.loadUrl(HOME);return web;
+ });BookingResearch.install(web);web.loadUrl(AccountResolver.URL);return web;
  }
  static void recoverRenderer(WebView v){
  if(v!=web)return;
