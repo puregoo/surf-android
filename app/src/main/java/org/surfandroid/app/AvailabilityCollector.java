@@ -21,7 +21,7 @@ final class AvailabilityCollector {
  try{const post=async body=>{const r=await fetch('/api/2/serviceBooking/form',{method:'POST',credentials:'same-origin',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('http');const t=await r.text();if(t.length>524288)throw Error('size');return JSON.parse(t)};
  const s=(await post({stepId:'services_list_seller'})).success;if(s?.status!=='ok')throw Error('status');
  const ids=(s.params||[]).flatMap(p=>p.bookingParamCheckPriceList?.values||[]).map(v=>v.id).filter(id=>{try{return JSON.parse(id).d===900}catch(e){return false}});
- if(ids.length!==1)throw Error('service');
+ if(ids.length===0)throw Error('service');
  return await post({stepId:'slots_list_seller',params:{service:[ids[0]]}});
  }finally{clearTimeout(timer)}})()
  """;
