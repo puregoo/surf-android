@@ -13,7 +13,7 @@ final class AccountResolver {
  final long generation=ObservedEvent.generation();final String url=v.getUrl();
  v.evaluateJavascript("""
  (()=>{const nodes=document.querySelectorAll('messenger-mfe-c2cprofile[data-props]');if(nodes.length!==1)return null;const raw=nodes[0].getAttribute('data-props');if(!raw||raw.length>65536)return null;try{let p;try{p=JSON.parse(raw)}catch(e){p=JSON.parse(decodeURIComponent(raw))}return Number.isSafeInteger(p.userId)&&p.userId>0?String(p.userId):null}catch(e){return null}})()
- """,raw->{try{if(generation!=ObservedEvent.generation()||!java.util.Objects.equals(url,v.getUrl())||raw==null)return;Object value=new JSONTokener(raw).nextValue();if(!(value instanceof String)||!((String)value).matches("[0-9]{1,32}"))return;String current=ObservedEvent.verifiedAccount();if(current!=null&&!current.equals(value)){ObservedEvent.reset();DiagnosticLog.add("WARN","Profile component identity mismatch; verification required");}}catch(Exception ignored){}});
+ """,raw->{try{if(generation!=ObservedEvent.generation()||!java.util.Objects.equals(url,v.getUrl())||raw==null)return;Object value=new JSONTokener(raw).nextValue();if(!(value instanceof String)||!((String)value).matches("[0-9]{1,32}"))return;String current=ObservedEvent.verifiedAccount();if(current!=null&&!current.equals(value)){ObservedEvent.reset();DiagnosticLog.add("WARN","Profile component identity mismatch; verification required");}else if(current!=null){ObservedEvent.applyAccount(current);}}catch(Exception ignored){}});
  }
  static void observeProfile(android.webkit.WebView v){
  long generation=ObservedEvent.generation();
