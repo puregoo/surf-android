@@ -10,14 +10,15 @@ final class ResearchLog {
  if(file==null||!("ACTION".equals(category)||"RESEARCH".equals(category)||"LIFECYCLE".equals(category)))return;
  try{
  byte[] bytes=(new org.json.JSONObject().put("observation_id",java.util.UUID.randomUUID().toString()).put("time_ms",System.currentTimeMillis()).put("elapsed_ms",android.os.SystemClock.elapsedRealtime()).put("pid",android.os.Process.myPid()).put("category",category).put("detail",message).toString()+"\n").getBytes(StandardCharsets.UTF_8);
- if(file.length()+bytes.length>LIMIT)return;
+ if(bytes.length>LIMIT)return;
+ if(file.length()+bytes.length>LIMIT){File previous=new File(file.getParentFile(),"surf-research.previous.jsonl");if(previous.exists()&&!previous.delete())return;if(!file.renameTo(previous))return;}
  try(FileOutputStream out=new FileOutputStream(file,true)){out.write(bytes);}
  }catch(Exception e){android.util.Log.w("SurfResearch","Research write failed");}
  }
  static void export(Context c,android.net.Uri uri)throws IOException{ synchronized(ResearchStore.class){ synchronized(ResearchLog.class){
  if(file==null||!file.exists())throw new IOException("No research data");
- try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("No output stream");try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out)){zip.putNextEntry(new java.util.zip.ZipEntry("research.jsonl"));synchronized(ResearchLog.class){try(InputStream in=new FileInputStream(file)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}}zip.closeEntry();zip.putNextEntry(new java.util.zip.ZipEntry("surf.sqlite"));ResearchStore.snapshot(c,zip);zip.closeEntry();CollectionScheduler.export(c,zip);}}
+ try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("No output stream");try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out)){zip.putNextEntry(new java.util.zip.ZipEntry("research.jsonl"));synchronized(ResearchLog.class){try(InputStream in=new FileInputStream(file)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}}zip.closeEntry();File previous=new File(file.getParentFile(),"surf-research.previous.jsonl");if(previous.exists()){zip.putNextEntry(new java.util.zip.ZipEntry("research.previous.jsonl"));try(InputStream in=new FileInputStream(previous)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}zip.closeEntry();}zip.putNextEntry(new java.util.zip.ZipEntry("surf.sqlite"));ResearchStore.snapshot(c,zip);zip.closeEntry();CollectionScheduler.export(c,zip);}}
  }
  }}
- static synchronized void clear(){if(file!=null)file.delete();}
+ static synchronized void clear(){if(file!=null){file.delete();new File(file.getParentFile(),"surf-research.previous.jsonl").delete();}}
 }
