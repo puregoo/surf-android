@@ -96,7 +96,7 @@ final class ObservedEvent {
  return true;
  }
  private static void publish(JSONObject event,boolean structured)throws JSONException{
- if(BuildConfig.DEBUG&&structured)ResearchCatalog.entity(event.optString("type"),event);
+ if(BuildConfig.DEBUG)ResearchCatalog.entity(event.optString("type"),event);
  if(structured&&documentVerified&&account!=null&&sink!=null){try{String key=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(canonical(event).getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);sink.submit(account,key,event);}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  if(authenticated()&&!event.optString("conversation_id").isEmpty()&&event.toString().length()<=MERGE_CHAR_LIMIT){
  String key=new JSONArray().put(event.optString("type")).put(event.optString("conversation_id")).put(event.optString("id")).toString();
