@@ -129,3 +129,6 @@ Agent methods (target contract, not yet deployed):
 - availability.next(account_id, from, to, duration_minutes): first candidate or null with coverage status.
 - availability.refresh(account_id, command_id): authenticated asynchronous refresh, coalesced per account, result reports snapshot timestamp or failure. No booking mutation.
 All timestamps are Unix seconds except observed_at_ms. Responses include coverage and freshness; snapshots older than four hours are stale. Booking rescheduling must revalidate using the booking-specific edit form before submission. Agent authorization is account-scoped.
+
+### Service catalog snapshot
+Event `services.observed`: account_id, observed_at_ms, services (complete array of objects: id, title, duration_seconds, price_raw, i). IDs are strings; price_raw preserves the upstream integer without assuming currency units; i preserves the upstream boolean. Catalog and calendar share observed_at_ms when collected together. Receiver must scope snapshots by authenticated account, reject malformed snapshots and prevent older observations replacing newer ones. Agent method `services.get(account_id)` returns latest catalog with freshness metadata (target contract).
