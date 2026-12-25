@@ -11,7 +11,7 @@ final class ActionQueue implements AutoCloseable {
  }
  boolean enqueue(String account,String id,String kind,String target,String body){
  if(account==null||account.isEmpty()||id==null||!id.matches("[A-Za-z0-9_-]{1,128}")||target==null||body==null||body.length()>16384)throw new IllegalArgumentException("Invalid command");
- if("messages.send".equals(kind)){if(!target.matches("(u2i|u2u)-[A-Za-z0-9_-]{1,128}")||body.trim().isEmpty())throw new IllegalArgumentException("Invalid message");}
+ if("messages.send".equals(kind)){if(!target.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}")||body.trim().isEmpty())throw new IllegalArgumentException("Invalid message");}
  else if("appointments.confirm".equals(kind)||"appointments.cancel".equals(kind)){if(!target.matches("[0-9]{1,32}")||!body.isEmpty())throw new IllegalArgumentException("Invalid booking");}
  else throw new IllegalArgumentException("Unknown action");
  ContentValues v=new ContentValues();v.put("account",account);v.put("command_id",id);v.put("kind",kind);v.put("target",target);v.put("body",body);v.put("state","pending");v.put("created",System.currentTimeMillis());
