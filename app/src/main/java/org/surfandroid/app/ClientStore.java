@@ -15,6 +15,14 @@ final class ClientStore {
  static String phone(Context c,String account,String booking){
  try(SQLiteDatabase db=open(c)){return one(db,"SELECT c.phone FROM clients c JOIN booking_clients b ON c.account=b.account AND c.id=b.client WHERE b.account=? AND b.booking=?",account,booking);}
  }
+ static String clientId(Context c,String account,String booking){
+ try(SQLiteDatabase db=open(c)){return one(db,"SELECT client FROM booking_clients WHERE account=? AND booking=?",account,booking);}
+ }
+ static JSONArray clients(Context c,String account)throws JSONException{
+ JSONArray result=new JSONArray();try(SQLiteDatabase db=open(c);Cursor cur=db.rawQuery("SELECT id,name,phone FROM clients WHERE account=? ORDER BY id",new String[]{account})){
+ while(cur.moveToNext())result.put(new JSONObject().put("client_id",cur.getString(0)).put("name",cur.isNull(1)?JSONObject.NULL:cur.getString(1)).put("phone",cur.isNull(2)?JSONObject.NULL:cur.getString(2)));
+ }return result;
+ }
  static String observe(Context c,String account,JSONObject row){
  String booking=row.optString("id");if(account==null||!booking.matches("[0-9]{1,32}"))return null;
  JSONArray list=row.optJSONArray("clients");JSONObject contact=list!=null&&list.length()==1?list.optJSONObject(0):null;
@@ -24,6 +32,11 @@ final class ClientStore {
  String id=one(db,"SELECT client FROM booking_clients WHERE account=? AND booking=?",account,booking);
  String linked=channel.isEmpty()?null:one(db,"SELECT client FROM client_dialogs WHERE account=? AND channel=?",account,channel);
  String byPhone=phone==null?null:one(db,"SELECT id FROM clients WHERE account=? AND phone=?",account,phone);
+ if(id!=null&&linked!=null&&!id.equals(linked)&&one(db,"SELECT phone FROM clients WHERE account=? AND id=?",account,id)==null){
+ db.execSQL("UPDATE booking_clients SET client=? WHERE account=? AND client=?",new Object[]{linked,account,id});
+ db.execSQL("UPDATE client_dialogs SET client=? WHERE account=? AND client=?",new Object[]{linked,account,id});
+ db.execSQL("DELETE FROM clients WHERE account=? AND id=?",new Object[]{account,id});id=linked;
+ }
  if(id==null)id=linked!=null?linked:byPhone;
  if(id==null)id=java.util.UUID.randomUUID().toString();
  if(linked!=null&&!id.equals(linked)||byPhone!=null&&!id.equals(byPhone)){db.setTransactionSuccessful();return null;}
