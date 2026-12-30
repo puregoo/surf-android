@@ -26,15 +26,6 @@ final class DecemberExport {
  String channel=row.optString("conversation_id");if(channel.isEmpty()&&clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null)channel=clients.optJSONObject(0).optString("conversation_id");
  return channel.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}")?channel:"";
  }
- static String linkedPhone(SQLiteDatabase db,SQLiteDatabase contacts,String account,String channel)throws JSONException{
- java.util.Set<String> phones=new java.util.HashSet<>();
- try(Cursor rows=db.rawQuery("SELECT id,payload FROM bookings WHERE account=?",new String[]{account})){
- while(rows.moveToNext()){JSONObject row=new JSONObject(rows.getString(1));if(!channel.equals(clientChannel(row)))continue;
- try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst()){String n=BookingPhoneResolver.normalize(p.getString(0));if(n!=null)phones.add(n);}}
- JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null){String n=BookingPhoneResolver.normalize(clients.optJSONObject(0).optString("phone"));if(n!=null)phones.add(n);}
- }}
- return phones.size()==1?phones.iterator().next():null;
- }
  static String dialogPhone(SQLiteDatabase db,String account,String channel)throws JSONException{
  if(!channel.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}"))return null;
  db.execSQL("CREATE TABLE IF NOT EXISTS messages(account TEXT NOT NULL, channel TEXT NOT NULL, message_id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(account,channel,message_id))");
@@ -54,10 +45,8 @@ final class DecemberExport {
  if(account==null)throw new IllegalStateException("Account not verified");
  JSONArray bookings=new JSONArray(),unclassified=new JSONArray();
  int missing=0;
- try(SQLiteDatabase db=c.openOrCreateDatabase("surf-collection.sqlite",Context.MODE_PRIVATE,null);
- SQLiteDatabase contacts=c.openOrCreateDatabase("surf-booking-contacts.sqlite",Context.MODE_PRIVATE,null)){
+ try(SQLiteDatabase db=c.openOrCreateDatabase("surf-collection.sqlite",Context.MODE_PRIVATE,null)){
  db.execSQL("CREATE TABLE IF NOT EXISTS bookings(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
- contacts.execSQL("CREATE TABLE IF NOT EXISTS booking_contacts(account_id TEXT NOT NULL,booking_id TEXT NOT NULL,phone TEXT,verified_at INTEGER NOT NULL DEFAULT 0,retry_at INTEGER NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'pending',PRIMARY KEY(account_id,booking_id))");
  try(Cursor rows=db.rawQuery("SELECT id,payload FROM bookings WHERE account=? ORDER BY id",new String[]{account})){
  while(rows.moveToNext()){
  JSONObject row=new JSONObject(rows.getString(1));
@@ -67,8 +56,6 @@ final class DecemberExport {
  if(!all&&(month.isBefore(start)||month.isAfter(java.time.YearMonth.from(to))))continue;
  if(partial){java.time.LocalDate day=bookingDay(date,month);if(day==null){unclassified.put(row);continue;}if(day.isBefore(from)||day.isAfter(to))continue;}
  String phone=ClientStore.phone(c,account,rows.getString(0));String source="client_store";
- if(phone==null){source="local_contact";try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst())phone=BookingPhoneResolver.normalize(p.getString(0));}}
- if(phone==null){String channel=clientChannel(row);if(!channel.isEmpty()){phone=linkedPhone(db,contacts,account,channel);if(phone!=null)source="linked_client";}}
  if(phone==null){source="booking";JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()==1){JSONObject client=clients.optJSONObject(0);if(client!=null)phone=BookingPhoneResolver.normalize(client.optString("phone"));}}
  if(phone==null){String channel=row.optString("conversation_id");JSONArray clients=row.optJSONArray("clients");if(channel.isEmpty()&&clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null)channel=clients.optJSONObject(0).optString("conversation_id");phone=dialogPhone(db,account,channel);if(phone!=null)source="cached_dialog";}
  row.put("phone_source",phone==null?"unavailable":source);row.put("phone",phone==null?JSONObject.NULL:phone);row.put("contact_complete",phone!=null);if(phone==null)missing++;bookings.put(row);
