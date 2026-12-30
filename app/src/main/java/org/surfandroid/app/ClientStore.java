@@ -10,6 +10,7 @@ final class ClientStore {
  db.execSQL("CREATE TABLE IF NOT EXISTS booking_clients(account TEXT NOT NULL,booking TEXT NOT NULL,client TEXT NOT NULL,PRIMARY KEY(account,booking))");
  db.execSQL("CREATE TABLE IF NOT EXISTS client_dialogs(account TEXT NOT NULL,channel TEXT NOT NULL,client TEXT NOT NULL,PRIMARY KEY(account,channel))");
  db.execSQL("CREATE TABLE IF NOT EXISTS contact_tasks(account TEXT NOT NULL,client TEXT NOT NULL,booking TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,retry_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(account,client))");
+ db.execSQL("CREATE TABLE IF NOT EXISTS contact_pause(account TEXT PRIMARY KEY NOT NULL,reason TEXT NOT NULL)");
  return db;
  }
  private static String one(SQLiteDatabase db,String sql,String... args){try(Cursor cur=db.rawQuery(sql,args)){return cur.moveToFirst()?cur.getString(0):null;}}
@@ -69,8 +70,41 @@ final class ClientStore {
  db.execSQL("INSERT OR IGNORE INTO booking_clients VALUES(?,?,?)",new Object[]{account,booking,id});
  if(!channel.isEmpty())db.execSQL("INSERT OR IGNORE INTO client_dialogs VALUES(?,?,?)",new Object[]{account,channel,id});
  if(phone!=null)db.execSQL("UPDATE clients SET phone=? WHERE account=? AND id=? AND phone IS NULL",new Object[]{phone,account,id});
- if(one(db,"SELECT phone FROM clients WHERE account=? AND id=?",account,id)==null)db.execSQL("INSERT OR IGNORE INTO contact_tasks(account,client,booking) VALUES(?,?,?)",new Object[]{account,id,booking});else db.execSQL("DELETE FROM contact_tasks WHERE account=? AND client=?",new Object[]{account,id});
+ if(one(db,"SELECT phone FROM clients WHERE account=? AND id=?",account,id)!=null)db.execSQL("DELETE FROM contact_tasks WHERE account=? AND client=?",new Object[]{account,id});
  db.setTransactionSuccessful();return id;
  }finally{db.endTransaction();}}
+ }
+
+ // Only the catalog collector schedules contact lookups; passive observations never enqueue them.
+ static void queueContact(Context c,String account,String booking){
+ if(account==null||booking==null||!booking.matches("[0-9]{1,32}"))return;
+ try(SQLiteDatabase db=open(c)){
+ db.execSQL("INSERT OR IGNORE INTO contact_tasks(account,client,booking) SELECT b.account,b.client,b.booking FROM booking_clients b JOIN clients c ON c.account=b.account AND c.id=b.client WHERE b.account=? AND b.booking=? AND c.phone IS NULL",new Object[]{account,booking});
+ }
+ }
+ static final class ContactTask {
+ final String account,client,booking;final int attempts;
+ ContactTask(String account,String client,String booking,int attempts){this.account=account;this.client=client;this.booking=booking;this.attempts=attempts;}
+ }
+ static ContactTask claimContact(Context c,String account,long now){
+ if(account==null)return null;
+ try(SQLiteDatabase db=open(c)){db.beginTransaction();try{
+ ContactTask task=null;
+ try(Cursor q=db.rawQuery("SELECT t.client,t.booking,t.attempts FROM contact_tasks t JOIN clients c ON c.account=t.account AND c.id=t.client JOIN booking_clients b ON b.account=t.account AND b.booking=t.booking AND b.client=t.client WHERE t.account=? AND c.phone IS NULL AND t.attempts<3 AND t.retry_at<=? AND NOT EXISTS(SELECT 1 FROM contact_pause p WHERE p.account=t.account) ORDER BY t.retry_at,t.booking LIMIT 1",new String[]{account,Long.toString(now)})){
+ if(q.moveToFirst())task=new ContactTask(account,q.getString(0),q.getString(1),q.getInt(2)+1);
+ }
+ if(task!=null)db.execSQL("UPDATE contact_tasks SET attempts=?,retry_at=? WHERE account=? AND client=?",new Object[]{task.attempts,now+(task.attempts==1?5000L:60000L),account,task.client});
+ db.setTransactionSuccessful();return task;
+ }finally{db.endTransaction();}}
+ }
+ static boolean needsContact(Context c,ContactTask task){
+ try(SQLiteDatabase db=open(c);Cursor q=db.rawQuery("SELECT 1 FROM contact_tasks t JOIN clients c ON c.account=t.account AND c.id=t.client JOIN booking_clients b ON b.account=t.account AND b.booking=t.booking AND b.client=t.client WHERE t.account=? AND t.client=? AND t.booking=? AND c.phone IS NULL AND NOT EXISTS(SELECT 1 FROM contact_pause p WHERE p.account=t.account)",new String[]{task.account,task.client,task.booking})){return q.moveToFirst();}
+ }
+ static void pauseContacts(Context c,String account,String reason){
+ try(SQLiteDatabase db=open(c)){db.execSQL("INSERT OR REPLACE INTO contact_pause VALUES(?,?)",new Object[]{account,reason});}
+ }
+ // Explicit user-initiated catalog refresh is the only way to clear an access-error pause.
+ static void resumeContacts(Context c,String account){
+ try(SQLiteDatabase db=open(c)){db.execSQL("DELETE FROM contact_pause WHERE account=?",new Object[]{account});}
  }
 }
