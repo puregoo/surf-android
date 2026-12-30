@@ -40,26 +40,47 @@ final class DecemberExport {
  }
  static JSONObject snapshot(Context c,String account,java.time.LocalDate from,java.time.LocalDate to,java.time.YearMonth end)throws Exception{
  boolean all=from==null&&to==null;
- java.time.YearMonth start=all?end:java.time.YearMonth.from(from);
- boolean partial=!all&&(from.getDayOfMonth()!=1||!to.equals(java.time.YearMonth.from(to).atEndOfMonth()));
- if(account==null)throw new IllegalStateException("Account not verified");
- JSONArray bookings=new JSONArray(),unclassified=new JSONArray();
- int missing=0;
- try(SQLiteDatabase db=c.openOrCreateDatabase("surf-collection.sqlite",Context.MODE_PRIVATE,null)){
+ if(account==null||account.isEmpty())throw new IllegalStateException("Account not verified");
+ if(!all&&(from==null||to==null||from.isAfter(to)))throw new IllegalArgumentException("Invalid period");
+ JSONArray bookings=new JSONArray(),unclassified=new JSONArray(),clients=new JSONArray();
+ java.util.Map<String,JSONObject> directory=new java.util.LinkedHashMap<>();
+ int missing=0,pending=0;
+ try(SQLiteDatabase db=c.openOrCreateDatabase("surf-collection.sqlite",Context.MODE_PRIVATE,null);
+ SQLiteDatabase contacts=ClientStore.open(c)){
  db.execSQL("CREATE TABLE IF NOT EXISTS bookings(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
+ db.execSQL("CREATE TABLE IF NOT EXISTS tasks(account TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,revision INTEGER NOT NULL,PRIMARY KEY(account,kind,target))");
+ // Same lock order as CollectionScheduler: catalog first, client store second.
+ db.beginTransaction();try{
+ contacts.beginTransaction();try{
+ try(Cursor q=db.rawQuery("SELECT COUNT(*) FROM tasks WHERE account=? AND kind IN ('bookings','messages')",new String[]{account})){if(q.moveToFirst())pending=q.getInt(0);}
  try(Cursor rows=db.rawQuery("SELECT id,payload FROM bookings WHERE account=? ORDER BY id",new String[]{account})){
  while(rows.moveToNext()){
  JSONObject row=new JSONObject(rows.getString(1));
  String date=row.optString("date");
  java.time.YearMonth month=bookingMonth(date,row.optString("status"),end);
- if(!all&&month==null){unclassified.put(row);continue;}
- if(!all&&(month.isBefore(start)||month.isAfter(java.time.YearMonth.from(to))))continue;
- if(partial){java.time.LocalDate day=bookingDay(date,month);if(day==null){unclassified.put(row);continue;}if(day.isBefore(from)||day.isAfter(to))continue;}
- String phone=ClientStore.phone(c,account,rows.getString(0));
- String client=ClientStore.clientId(c,account,rows.getString(0));
- row.put("client_id",client==null?JSONObject.NULL:client);row.remove("clients");row.remove("phone");row.remove("phone_source");row.put("contact_complete",phone!=null);if(phone==null)missing++;bookings.put(row);
+ java.time.LocalDate day=month==null?null:bookingDay(date,month);
+ if(!all&&day!=null&&(day.isBefore(from)||day.isAfter(to)))continue;
+ String id=null,phone=null;
+ try(Cursor q=contacts.rawQuery("SELECT c.id,c.name,c.phone FROM booking_clients b JOIN clients c ON c.account=b.account AND c.id=b.client WHERE b.account=? AND b.booking=?",new String[]{account,rows.getString(0)})){
+ if(q.moveToFirst()){
+ id=q.getString(0);phone=q.getString(2);
+ if(!directory.containsKey(id))directory.put(id,new JSONObject().put("client_id",id).put("name",q.isNull(1)?JSONObject.NULL:q.getString(1)).put("phone",phone==null?JSONObject.NULL:phone));
  }}
+ row.put("client_id",id==null?JSONObject.NULL:id);row.remove("clients");row.remove("phone");row.remove("phone_source");
+ row.put("contact_complete",phone!=null);
+ if(!all&&day==null){unclassified.put(row);continue;}
+ if(phone==null)missing++;bookings.put(row);
+ }}
+ for(JSONObject client:directory.values())clients.put(client);
+ contacts.setTransactionSuccessful();
+ }finally{contacts.endTransaction();}
+ db.setTransactionSuccessful();
+ }finally{db.endTransaction();}
  }
- return new JSONObject().put("account_id",account).put("scope",all?"all_saved":"date_range").put("date_from",all?JSONObject.NULL:from.toString()).put("date_to",all?JSONObject.NULL:to.toString()).put("complete",false).put("source","local_catalog").put("clients",ClientStore.clients(c,account)).put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
+ return new JSONObject().put("account_id",account).put("scope",all?"all_saved":"date_range")
+ .put("date_from",all?JSONObject.NULL:from.toString()).put("date_to",all?JSONObject.NULL:to.toString())
+ .put("complete",false).put("source","local_catalog").put("exported_at_ms",System.currentTimeMillis())
+ .put("clients",clients).put("bookings",bookings).put("unclassified_dates",unclassified)
+ .put("missing_contacts",missing).put("pending_collection_tasks",pending);
  }
 }
