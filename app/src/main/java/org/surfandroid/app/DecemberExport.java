@@ -66,8 +66,8 @@ final class DecemberExport {
  if(!all&&month==null){unclassified.put(row);continue;}
  if(!all&&(month.isBefore(start)||month.isAfter(java.time.YearMonth.from(to))))continue;
  if(partial){java.time.LocalDate day=bookingDay(date,month);if(day==null){unclassified.put(row);continue;}if(day.isBefore(from)||day.isAfter(to))continue;}
- String phone=null;String source="local_contact";
- try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst())phone=BookingPhoneResolver.normalize(p.getString(0));}
+ String phone=ClientStore.phone(c,account,rows.getString(0));String source="client_store";
+ if(phone==null){source="local_contact";try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst())phone=BookingPhoneResolver.normalize(p.getString(0));}}
  if(phone==null){String channel=clientChannel(row);if(!channel.isEmpty()){phone=linkedPhone(db,contacts,account,channel);if(phone!=null)source="linked_client";}}
  if(phone==null){source="booking";JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()==1){JSONObject client=clients.optJSONObject(0);if(client!=null)phone=BookingPhoneResolver.normalize(client.optString("phone"));}}
  if(phone==null){String channel=row.optString("conversation_id");JSONArray clients=row.optJSONArray("clients");if(channel.isEmpty()&&clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null)channel=clients.optJSONObject(0).optString("conversation_id");phone=dialogPhone(db,account,channel);if(phone!=null)source="cached_dialog";}
