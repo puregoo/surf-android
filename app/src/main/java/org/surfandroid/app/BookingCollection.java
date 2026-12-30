@@ -27,6 +27,21 @@ final class BookingCollection {
  if(parsed.getInt("rejected")!=0){failed=true;return;}
  JSONArray links=parsed.getJSONArray("next_pages");for(int i=0;i<links.length();i++){String link=links.getString(i);if(!link.startsWith("/api/2/serviceBooking/orders?")||link.length()>2048||link.contains("#")){failed=true;continue;}if(seen.add(link)){if(seen.size()>100){failed=true;break;}pages.add(link);}}
  JSONArray rows=parsed.getJSONArray("rows");
+ if(!task.target.isEmpty()){
+ String[] bounds=task.target.split("/",-1);if(bounds.length!=2)throw new JSONException("Invalid collection period");
+ java.time.LocalDate from=java.time.LocalDate.parse(bounds[0]),to=java.time.LocalDate.parse(bounds[1]);
+ if(from.isAfter(to))throw new JSONException("Invalid collection period");
+ java.time.YearMonth reference=java.time.YearMonth.from(to);
+ JSONArray selected=new JSONArray();int unknown=0;
+ for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);String date=row.optString("date");
+ java.time.YearMonth month=DecemberExport.bookingMonth(date,row.optString("status"),reference);
+ java.time.LocalDate day=month==null?null:DecemberExport.bookingDay(date,month);
+ if(day==null){unknown++;continue;}
+ if(!day.isBefore(from)&&!day.isAfter(to))selected.put(row);
+ }
+ DiagnosticLog.add("CORE","Booking period "+task.target+": selected "+selected.length()+" of "+rows.length()+", unknown dates "+unknown);
+ rows=selected;
+ }
  try(VerifiedEventSink sink=new VerifiedEventSink(c)){
  for(int i=0;i<rows.length();i++){
  JSONObject row=rows.getJSONObject(i);
