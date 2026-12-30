@@ -34,8 +34,9 @@ final class DecemberExport {
  return snapshot(c,account,(previous?end.minusMonths(1):end).atDay(1),end.atEndOfMonth(),end);
  }
  static JSONObject snapshot(Context c,String account,java.time.LocalDate from,java.time.LocalDate to,java.time.YearMonth end)throws Exception{
- java.time.YearMonth start=java.time.YearMonth.from(from);
- boolean partial=from.getDayOfMonth()!=1||!to.equals(java.time.YearMonth.from(to).atEndOfMonth());
+ boolean all=from==null&&to==null;
+ java.time.YearMonth start=all?end:java.time.YearMonth.from(from);
+ boolean partial=!all&&(from.getDayOfMonth()!=1||!to.equals(java.time.YearMonth.from(to).atEndOfMonth()));
  if(account==null)throw new IllegalStateException("Account not verified");
  JSONArray bookings=new JSONArray(),unclassified=new JSONArray();
  int missing=0;
@@ -48,8 +49,8 @@ final class DecemberExport {
  JSONObject row=new JSONObject(rows.getString(1));
  String date=row.optString("date");
  java.time.YearMonth month=bookingMonth(date,row.optString("status"),end);
- if(month==null){unclassified.put(row);continue;}
- if(month.isBefore(start)||month.isAfter(java.time.YearMonth.from(to)))continue;
+ if(!all&&month==null){unclassified.put(row);continue;}
+ if(!all&&(month.isBefore(start)||month.isAfter(java.time.YearMonth.from(to))))continue;
  if(partial){java.time.LocalDate day=bookingDay(date,month);if(day==null){unclassified.put(row);continue;}if(day.isBefore(from)||day.isAfter(to))continue;}
  String phone=null;String source="local_contact";
  try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst())phone=BookingPhoneResolver.normalize(p.getString(0));}
@@ -58,6 +59,6 @@ final class DecemberExport {
  row.put("phone_source",phone==null?"unavailable":source);row.put("phone",phone==null?JSONObject.NULL:phone);row.put("contact_complete",phone!=null);if(phone==null)missing++;bookings.put(row);
  }}
  }
- return new JSONObject().put("account_id",account).put("month_from",start.toString()).put("month_to",java.time.YearMonth.from(to).toString()).put("date_from",from.toString()).put("date_to",to.toString()).put("complete",false).put("source","local_catalog").put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
+ return new JSONObject().put("account_id",account).put("scope",all?"all_saved":"date_range").put("date_from",all?JSONObject.NULL:from.toString()).put("date_to",all?JSONObject.NULL:to.toString()).put("complete",false).put("source","local_catalog").put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
  }
 }
