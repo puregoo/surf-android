@@ -9,8 +9,8 @@ final class BookingCollection {
  private static boolean failed,received;
  private static void finish(Context c){
  if(active==null)return;
- if(failed||!received||!active.account.equals(ObservedEvent.verifiedAccount())){active=null;return;}
- if(pages.isEmpty()){CollectionScheduler q=new CollectionScheduler(c);try{q.complete(active);}finally{q.close();active=null;}return;}
+ if(failed||!received||!active.account.equals(ObservedEvent.verifiedAccount())){DiagnosticLog.add("WARN","Booking collection incomplete; task retained");active=null;return;}
+ if(pages.isEmpty()){DiagnosticLog.add("CORE","Booking catalog traversal finished: "+seen.size()+" continuation pages");CollectionScheduler q=new CollectionScheduler(c);try{q.complete(active);}finally{q.close();active=null;}return;}
  String next=pages.removeFirst();received=false;
  String js="(async()=>{const r=await fetch("+JSONObject.quote(next)+",{credentials:'same-origin'});if(!r.ok)return {http:r.status};const t=await r.text();if(t.length>524288)return {error:'size'};return JSON.parse(t)})()";
  new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings",js,value->{try{Object decoded=new JSONTokener(new JSONArray(value).getString(0)).nextValue();if(!(decoded instanceof JSONObject))throw new JSONException("Invalid page");accept(c,(JSONObject)decoded); }catch(Exception e){failed=true;DiagnosticLog.add("WARN","Booking pagination stopped");}finish(c);})){active=null;}});
@@ -31,7 +31,7 @@ final class BookingCollection {
  String[] bounds=task.target.split("/",-1);if(bounds.length!=2)throw new JSONException("Invalid collection period");
  java.time.LocalDate from=java.time.LocalDate.parse(bounds[0]),to=java.time.LocalDate.parse(bounds[1]);
  if(from.isAfter(to))throw new JSONException("Invalid collection period");
- java.time.YearMonth reference=java.time.YearMonth.from(to);
+ java.time.YearMonth reference=java.time.YearMonth.now(java.time.ZoneId.of("Europe/Moscow"));
  JSONArray selected=new JSONArray();int unknown=0;
  for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);String date=row.optString("date");
  java.time.YearMonth month=DecemberExport.bookingMonth(date,row.optString("status"),reference);
