@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
  private void refreshBookings(int period){
  java.time.LocalDate today=java.time.LocalDate.now(java.time.ZoneId.of("Europe/Moscow"));java.time.LocalDate from=period==2?today.minusDays(6):period==3?today.minusDays(2):today.withDayOfMonth(1).minusMonths(period==1?1:0);java.time.LocalDate to=period>=2?today:java.time.YearMonth.from(today).atEndOfMonth();
  String account=ObservedEvent.verifiedAccount();if(account==null){showActionResult("Аккаунт не подтверждён");return;}
+ ClientStore.resumeContacts(this,account);
  CollectionScheduler q=new CollectionScheduler(this);try{q.enqueue(account,"bookings",from+"/"+to);}finally{q.close();}
  showActionResult("Обновление записей поставлено в очередь. Сбор выполняется в фоновом режиме после сворачивания приложения.");
  }
