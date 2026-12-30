@@ -4,16 +4,29 @@ import org.json.*;
 final class BookingCollection {
  private static CollectionScheduler.Task active;
  private static long retryAt;
+ private static final java.util.ArrayDeque<String> pages=new java.util.ArrayDeque<>();
+ private static final java.util.HashSet<String> seen=new java.util.HashSet<>();
+ private static boolean failed,received;
+ private static void finish(Context c){
+ if(active==null)return;
+ if(failed||!received||!active.account.equals(ObservedEvent.verifiedAccount())){active=null;return;}
+ if(pages.isEmpty()){CollectionScheduler q=new CollectionScheduler(c);try{q.complete(active);}finally{q.close();active=null;}return;}
+ String next=pages.removeFirst();received=false;
+ String js="(async()=>{const r=await fetch("+JSONObject.quote(next)+",{credentials:'same-origin'});if(!r.ok)return {http:r.status};const t=await r.text();if(t.length>524288)return {error:'size'};return JSON.parse(t)})()";
+ new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings",js,value->{try{accept(c,new JSONObject(new JSONArray(value).getString(0)));}catch(Exception e){failed=true;DiagnosticLog.add("WARN","Booking pagination stopped");}finish(c);})){active=null;}});
+ }
  static void start(Context c,CollectionScheduler.Task task){
  if(active!=null||android.os.SystemClock.elapsedRealtime()<retryAt)return;
- active=task;retryAt=android.os.SystemClock.elapsedRealtime()+60000;
- if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings","(async()=>{await new Promise(r=>setTimeout(r,5000));return document.readyState})()",v->{active=null;}))active=null;
+ active=task;pages.clear();seen.clear();failed=false;received=false;retryAt=android.os.SystemClock.elapsedRealtime()+60000;
+ if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings","(async()=>{await new Promise(r=>setTimeout(r,5000));return document.readyState})()",v->{finish(c);}))active=null;
  }
  static void accept(Context c,JSONObject payload)throws Exception{
  CollectionScheduler.Task task=active;
  if(task==null||!task.account.equals(ObservedEvent.verifiedAccount()))return;
  JSONObject parsed=BookingParser.parse(payload);
- if(parsed.getInt("rejected")!=0)return;
+ if(parsed.getInt("rejected")!=0){failed=true;return;}
+ received=true;
+ JSONArray links=parsed.getJSONArray("next_pages");for(int i=0;i<links.length();i++){String link=links.getString(i);if(!link.startsWith("/api/2/serviceBooking/orders?")||link.length()>2048||link.contains("#")){failed=true;continue;}if(seen.add(link)){if(seen.size()>100){failed=true;break;}pages.add(link);}}
  JSONArray rows=parsed.getJSONArray("rows");
  try(VerifiedEventSink sink=new VerifiedEventSink(c)){
  for(int i=0;i<rows.length();i++){
@@ -24,7 +37,7 @@ final class BookingCollection {
  BookingPhoneResolver.observe(c,row);
  }}
  CollectionScheduler q=new CollectionScheduler(c);
- try{q.saveBookings(task,rows,parsed.getJSONArray("next_pages").length()==0);}finally{q.close();}
+ try{q.saveBookings(task,rows,false);}finally{q.close();}
  DiagnosticLog.add("CORE","Booking catalog page saved: "+rows.length());
  }
 }
