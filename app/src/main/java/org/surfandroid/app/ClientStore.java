@@ -57,16 +57,27 @@ final class ClientStore {
  String id=one(db,"SELECT client FROM booking_clients WHERE account=? AND booking=?",account,booking);
  String linked=channel.isEmpty()?null:one(db,"SELECT client FROM client_dialogs WHERE account=? AND channel=?",account,channel);
  String byPhone=phone==null?null:one(db,"SELECT id FROM clients WHERE account=? AND phone=?",account,phone);
- if(id!=null&&linked!=null&&!id.equals(linked)&&one(db,"SELECT phone FROM clients WHERE account=? AND id=?",account,id)==null){
- db.execSQL("UPDATE booking_clients SET client=? WHERE account=? AND client=?",new Object[]{linked,account,id});
- db.execSQL("UPDATE client_dialogs SET client=? WHERE account=? AND client=?",new Object[]{linked,account,id});
- db.execSQL("DELETE FROM contact_tasks WHERE account=? AND client=?",new Object[]{account,id});
- db.execSQL("DELETE FROM clients WHERE account=? AND id=?",new Object[]{account,id});id=linked;
+ // Resolve identity before modifying relations; never merge conflicting known phones.
+ String canonical=byPhone,known=phone;
+ for(String candidate:new String[]{id,linked}){
+ if(candidate==null)continue;
+ String stored=one(db,"SELECT phone FROM clients WHERE account=? AND id=?",account,candidate);
+ if(stored==null)continue;
+ if(known!=null&&!known.equals(stored)){DiagnosticLog.add("WARN","Conflicting client contacts; existing identities retained");return null;}
+ known=stored;canonical=candidate;
  }
- if(id==null)id=linked!=null?linked:byPhone;
- if(id==null)id=java.util.UUID.randomUUID().toString();
- if(linked!=null&&!id.equals(linked)||byPhone!=null&&!id.equals(byPhone)){db.setTransactionSuccessful();return null;}
- db.execSQL("INSERT OR IGNORE INTO clients(account,id,name) VALUES(?,?,?)",new Object[]{account,id,contact==null?row.optString("client_name"):contact.optString("name")});
+ if(canonical==null)canonical=linked!=null?linked:id;
+ if(canonical==null)canonical=java.util.UUID.randomUUID().toString();
+ db.execSQL("INSERT OR IGNORE INTO clients(account,id,name) VALUES(?,?,?)",new Object[]{account,canonical,contact==null?row.optString("client_name"):contact.optString("name")});
+ for(String candidate:new String[]{id,linked}){
+ if(candidate==null||canonical.equals(candidate))continue;
+ db.execSQL("UPDATE booking_clients SET client=? WHERE account=? AND client=?",new Object[]{canonical,account,candidate});
+ db.execSQL("UPDATE client_dialogs SET client=? WHERE account=? AND client=?",new Object[]{canonical,account,candidate});
+ db.execSQL("INSERT OR IGNORE INTO contact_tasks(account,client,booking,attempts,retry_at) SELECT account,?,booking,attempts,retry_at FROM contact_tasks WHERE account=? AND client=?",new Object[]{canonical,account,candidate});
+ db.execSQL("DELETE FROM contact_tasks WHERE account=? AND client=?",new Object[]{account,candidate});
+ db.execSQL("DELETE FROM clients WHERE account=? AND id=?",new Object[]{account,candidate});
+ }
+ id=canonical;
  db.execSQL("INSERT OR IGNORE INTO booking_clients VALUES(?,?,?)",new Object[]{account,booking,id});
  if(!channel.isEmpty())db.execSQL("INSERT OR IGNORE INTO client_dialogs VALUES(?,?,?)",new Object[]{account,channel,id});
  if(phone!=null)db.execSQL("UPDATE clients SET phone=? WHERE account=? AND id=? AND phone IS NULL",new Object[]{phone,account,id});
