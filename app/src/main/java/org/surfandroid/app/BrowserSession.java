@@ -26,6 +26,8 @@ public final class BrowserSession {
  private static String pageKind(String url){String path=Uri.parse(url).getPath();if(path==null)return "other";if(path.startsWith("/profile/messenger"))return "messenger";if(path.startsWith("/service/booking"))return "booking";return "other";}
  static boolean detached(){return web!=null&&web.getParent()==null;}
  static boolean busy(){return tasks.busy();}
+ // Serialize in-document operations with navigation scenarios on the main thread.
+ static boolean runExclusive(TaskScheduler.Task action){return !tasks.busy()&&tasks.submit(action);}
  static boolean visit(Context c,String url){return executeLocal(c,url,"document.title",value->{});}
  // Only trusted in-process callers; no network command receiver.
  static boolean executeLocal(Context c,String url,String js,ValueCallback<String> output){
