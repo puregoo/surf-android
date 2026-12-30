@@ -16,6 +16,15 @@ final class DecemberExport {
  if(!java.util.Arrays.asList("completed","canceled","canceledByClient").contains(status))return null;
  return java.time.YearMonth.of(now.getYear()-(month>now.getMonthValue()?1:0),month);
  }
+ static String dialogPhone(SQLiteDatabase db,String account,String channel)throws JSONException{
+ if(!channel.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}"))return null;
+ db.execSQL("CREATE TABLE IF NOT EXISTS messages(account TEXT NOT NULL, channel TEXT NOT NULL, message_id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(account,channel,message_id))");
+ java.util.Set<String> phones=new java.util.HashSet<>();
+ try(Cursor cur=db.rawQuery("SELECT payload FROM messages WHERE account=? AND channel=? ORDER BY rowid DESC LIMIT 50",new String[]{account,channel})){
+ while(cur.moveToNext()){JSONObject msg=new JSONObject(cur.getString(0));String text=msg.optString("text");java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?iu)(?:телефон|номер телефона)\\s*[:：]\\s*([+78][0-9 ()-]{10,22})(?![0-9])").matcher(text);while(m.find()){String phone=BookingPhoneResolver.normalize(m.group(1).trim());if(phone!=null)phones.add(phone);}}
+ }
+ return phones.size()==1?phones.iterator().next():null;
+ }
  static JSONObject snapshot(Context c,String account,java.time.YearMonth end,boolean previous)throws Exception{
  java.time.YearMonth start=previous?end.minusMonths(1):end;
  if(account==null)throw new IllegalStateException("Account not verified");
@@ -35,6 +44,7 @@ final class DecemberExport {
  String phone=null;String source="local_contact";
  try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst())phone=BookingPhoneResolver.normalize(p.getString(0));}
  if(phone==null){source="booking";JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()==1){JSONObject client=clients.optJSONObject(0);if(client!=null)phone=BookingPhoneResolver.normalize(client.optString("phone"));}}
+ if(phone==null){String channel=row.optString("conversation_id");JSONArray clients=row.optJSONArray("clients");if(channel.isEmpty()&&clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null)channel=clients.optJSONObject(0).optString("conversation_id");phone=dialogPhone(db,account,channel);if(phone!=null)source="cached_dialog";}
  row.put("phone_source",phone==null?"unavailable":source);row.put("phone",phone==null?JSONObject.NULL:phone);row.put("contact_complete",phone!=null);if(phone==null)missing++;bookings.put(row);
  }}
  }
