@@ -13,7 +13,7 @@ final class BookingCollection {
  if(pages.isEmpty()){CollectionScheduler q=new CollectionScheduler(c);try{q.complete(active);}finally{q.close();active=null;}return;}
  String next=pages.removeFirst();received=false;
  String js="(async()=>{const r=await fetch("+JSONObject.quote(next)+",{credentials:'same-origin'});if(!r.ok)return {http:r.status};const t=await r.text();if(t.length>524288)return {error:'size'};return JSON.parse(t)})()";
- new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings",js,value->{try{accept(c,new JSONObject(new JSONArray(value).getString(0)));}catch(Exception e){failed=true;DiagnosticLog.add("WARN","Booking pagination stopped");}finish(c);})){active=null;}});
+ new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings",js,value->{try{Object decoded=new JSONTokener(new JSONArray(value).getString(0)).nextValue();if(!(decoded instanceof JSONObject))throw new JSONException("Invalid page");accept(c,(JSONObject)decoded); }catch(Exception e){failed=true;DiagnosticLog.add("WARN","Booking pagination stopped");}finish(c);})){active=null;}});
  }
  static void start(Context c,CollectionScheduler.Task task){
  if(active!=null||android.os.SystemClock.elapsedRealtime()<retryAt)return;
@@ -25,7 +25,6 @@ final class BookingCollection {
  if(task==null||!task.account.equals(ObservedEvent.verifiedAccount()))return;
  JSONObject parsed=BookingParser.parse(payload);
  if(parsed.getInt("rejected")!=0){failed=true;return;}
- received=true;
  JSONArray links=parsed.getJSONArray("next_pages");for(int i=0;i<links.length();i++){String link=links.getString(i);if(!link.startsWith("/api/2/serviceBooking/orders?")||link.length()>2048||link.contains("#")){failed=true;continue;}if(seen.add(link)){if(seen.size()>100){failed=true;break;}pages.add(link);}}
  JSONArray rows=parsed.getJSONArray("rows");
  try(VerifiedEventSink sink=new VerifiedEventSink(c)){
@@ -38,6 +37,7 @@ final class BookingCollection {
  }}
  CollectionScheduler q=new CollectionScheduler(c);
  try{q.saveBookings(task,rows,false);}finally{q.close();}
+ received=true;
  DiagnosticLog.add("CORE","Booking catalog page saved: "+rows.length());
  }
 }
