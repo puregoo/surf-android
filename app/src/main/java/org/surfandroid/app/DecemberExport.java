@@ -4,6 +4,18 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import org.json.*;
 final class DecemberExport {
+ static java.time.YearMonth bookingMonth(String date,String status,java.time.YearMonth now){
+ java.util.regex.Matcher iso=java.util.regex.Pattern.compile("(20[0-9]{2})-(0[1-9]|1[0-2])-[0-9]{2}").matcher(date);
+ if(iso.find())return java.time.YearMonth.of(Integer.parseInt(iso.group(1)),Integer.parseInt(iso.group(2)));
+ String[] months={"январ","феврал","март","апрел","мая","июн","июл","август","сентябр","октябр","ноябр","декабр"};
+ String lower=date.toLowerCase(java.util.Locale.ROOT);int month=0;
+ for(int i=0;i<months.length;i++)if(lower.contains(months[i])){month=i+1;break;}
+ if(month==0)return null;
+ java.util.regex.Matcher year=java.util.regex.Pattern.compile("(?<![0-9])20[0-9]{2}(?![0-9])").matcher(date);
+ if(year.find())return java.time.YearMonth.of(Integer.parseInt(year.group()),month);
+ if(!java.util.Arrays.asList("completed","canceled","canceledByClient").contains(status))return null;
+ return java.time.YearMonth.of(now.getYear()-(month>now.getMonthValue()?1:0),month);
+ }
  static JSONObject snapshot(Context c,String account)throws Exception{
  if(account==null)throw new IllegalStateException("Account not verified");
  JSONArray bookings=new JSONArray(),unclassified=new JSONArray();
@@ -16,8 +28,9 @@ final class DecemberExport {
  while(rows.moveToNext()){
  JSONObject row=new JSONObject(rows.getString(1));
  String date=row.optString("date");
- if(!date.matches(".*2026.*")&&!date.matches(".*2027.*")){unclassified.put(row);continue;}
- if(!date.matches("(?iu).*(декабр|2026-12-).*")||!date.contains("2026"))continue;
+ java.time.YearMonth month=bookingMonth(date,row.optString("status"),java.time.YearMonth.now(java.time.ZoneId.of("Europe/Moscow")));
+ if(month==null){unclassified.put(row);continue;}
+ if(!month.equals(java.time.YearMonth.of(2026,12)))continue;
  String phone=null;
  try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst())phone=BookingPhoneResolver.normalize(p.getString(0));}
  if(phone==null){JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()==1){JSONObject client=clients.optJSONObject(0);if(client!=null)phone=BookingPhoneResolver.normalize(client.optString("phone"));}}
