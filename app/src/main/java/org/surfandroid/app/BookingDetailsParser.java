@@ -4,7 +4,7 @@ final class BookingDetailsParser {
  static JSONObject client(JSONObject contact)throws JSONException{
  JSONObject n=new JSONObject();String name=contact.optString("name",contact.optString("title","")).trim();if(!name.isEmpty())n.put("name",name);
  String phone=contact.optString("phone","");String digits=phone.replaceAll("[^0-9]","");if(phone.matches("[+0-9 ()\\s\\u00a0\\u202f\\u2011-]+")&&digits.length()==11&&(digits.startsWith("7")||digits.startsWith("8")))n.put("phone","+7"+digits.substring(1));else if(!phone.isEmpty())n.put("phone_masked",true);
- String url=contact.optString("url","");String prefix="/profile/messenger/channel/";if(url.startsWith(prefix)){String id=url.substring(prefix.length());if(id.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}"))n.put("conversation_id",id);}
+ String url=contact.optString("url","");if(url.startsWith("https://www.avito.ru/"))url=url.substring("https://www.avito.ru".length());else if(url.startsWith("https://avito.ru/"))url=url.substring("https://avito.ru".length());String prefix="/profile/messenger/channel/";if(url.startsWith(prefix)){String id=url.substring(prefix.length());if(id.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}"))n.put("conversation_id",id);}
  return n;
  }
  static JSONObject parse(JSONObject payload,String bookingId)throws JSONException{
