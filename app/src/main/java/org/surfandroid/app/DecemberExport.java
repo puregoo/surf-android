@@ -16,6 +16,11 @@ final class DecemberExport {
  if(!java.util.Arrays.asList("completed","canceled","canceledByClient").contains(status))return null;
  return java.time.YearMonth.of(now.getYear()-(month>now.getMonthValue()?1:0),month);
  }
+ static java.time.LocalDate bookingDay(String date,java.time.YearMonth month){
+ java.util.regex.Matcher iso=java.util.regex.Pattern.compile("20[0-9]{2}-[0-9]{2}-([0-9]{2})").matcher(date);
+ java.util.regex.Matcher ru=java.util.regex.Pattern.compile("(?iu)(?<![0-9])([0-9]{1,2})\\s+(?:январ|феврал|март|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр)").matcher(date);
+ try{return month.atDay(Integer.parseInt(iso.find()?iso.group(1):ru.find()?ru.group(1):"0"));}catch(java.time.DateTimeException|NumberFormatException e){return null;}
+ }
  static String dialogPhone(SQLiteDatabase db,String account,String channel)throws JSONException{
  if(!channel.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}"))return null;
  db.execSQL("CREATE TABLE IF NOT EXISTS messages(account TEXT NOT NULL, channel TEXT NOT NULL, message_id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(account,channel,message_id))");
@@ -26,7 +31,11 @@ final class DecemberExport {
  return phones.size()==1?phones.iterator().next():null;
  }
  static JSONObject snapshot(Context c,String account,java.time.YearMonth end,boolean previous)throws Exception{
- java.time.YearMonth start=previous?end.minusMonths(1):end;
+ return snapshot(c,account,(previous?end.minusMonths(1):end).atDay(1),end.atEndOfMonth(),end);
+ }
+ static JSONObject snapshot(Context c,String account,java.time.LocalDate from,java.time.LocalDate to,java.time.YearMonth end)throws Exception{
+ java.time.YearMonth start=java.time.YearMonth.from(from);
+ boolean partial=from.getDayOfMonth()!=1||!to.equals(java.time.YearMonth.from(to).atEndOfMonth());
  if(account==null)throw new IllegalStateException("Account not verified");
  JSONArray bookings=new JSONArray(),unclassified=new JSONArray();
  int missing=0;
@@ -40,7 +49,8 @@ final class DecemberExport {
  String date=row.optString("date");
  java.time.YearMonth month=bookingMonth(date,row.optString("status"),end);
  if(month==null){unclassified.put(row);continue;}
- if(month.isBefore(start)||month.isAfter(end))continue;
+ if(month.isBefore(start)||month.isAfter(java.time.YearMonth.from(to)))continue;
+ if(partial){java.time.LocalDate day=bookingDay(date,month);if(day==null){unclassified.put(row);continue;}if(day.isBefore(from)||day.isAfter(to))continue;}
  String phone=null;String source="local_contact";
  try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst())phone=BookingPhoneResolver.normalize(p.getString(0));}
  if(phone==null){source="booking";JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()==1){JSONObject client=clients.optJSONObject(0);if(client!=null)phone=BookingPhoneResolver.normalize(client.optString("phone"));}}
@@ -48,6 +58,6 @@ final class DecemberExport {
  row.put("phone_source",phone==null?"unavailable":source);row.put("phone",phone==null?JSONObject.NULL:phone);row.put("contact_complete",phone!=null);if(phone==null)missing++;bookings.put(row);
  }}
  }
- return new JSONObject().put("account_id",account).put("month_from",start.toString()).put("month_to",end.toString()).put("complete",false).put("source","local_catalog").put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
+ return new JSONObject().put("account_id",account).put("month_from",start.toString()).put("month_to",java.time.YearMonth.from(to).toString()).put("date_from",from.toString()).put("date_to",to.toString()).put("complete",false).put("source","local_catalog").put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
  }
 }
