@@ -16,7 +16,8 @@ final class DecemberExport {
  if(!java.util.Arrays.asList("completed","canceled","canceledByClient").contains(status))return null;
  return java.time.YearMonth.of(now.getYear()-(month>now.getMonthValue()?1:0),month);
  }
- static JSONObject snapshot(Context c,String account)throws Exception{
+ static JSONObject snapshot(Context c,String account,java.time.YearMonth end,boolean previous)throws Exception{
+ java.time.YearMonth start=previous?end.minusMonths(1):end;
  if(account==null)throw new IllegalStateException("Account not verified");
  JSONArray bookings=new JSONArray(),unclassified=new JSONArray();
  int missing=0;
@@ -28,15 +29,15 @@ final class DecemberExport {
  while(rows.moveToNext()){
  JSONObject row=new JSONObject(rows.getString(1));
  String date=row.optString("date");
- java.time.YearMonth month=bookingMonth(date,row.optString("status"),java.time.YearMonth.now(java.time.ZoneId.of("Europe/Moscow")));
+ java.time.YearMonth month=bookingMonth(date,row.optString("status"),end);
  if(month==null){unclassified.put(row);continue;}
- if(!month.equals(java.time.YearMonth.of(2026,12)))continue;
+ if(month.isBefore(start)||month.isAfter(end))continue;
  String phone=null;String source="local_contact";
  try(Cursor p=contacts.rawQuery("SELECT phone FROM booking_contacts WHERE account_id=? AND booking_id=?",new String[]{account,rows.getString(0)})){if(p.moveToFirst())phone=BookingPhoneResolver.normalize(p.getString(0));}
  if(phone==null){source="booking";JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()==1){JSONObject client=clients.optJSONObject(0);if(client!=null)phone=BookingPhoneResolver.normalize(client.optString("phone"));}}
  row.put("phone_source",phone==null?"unavailable":source);row.put("phone",phone==null?JSONObject.NULL:phone);row.put("contact_complete",phone!=null);if(phone==null)missing++;bookings.put(row);
  }}
  }
- return new JSONObject().put("account_id",account).put("month","2026-12").put("complete",false).put("source","local_catalog").put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
+ return new JSONObject().put("account_id",account).put("month_from",start.toString()).put("month_to",end.toString()).put("complete",false).put("source","local_catalog").put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
  }
 }
