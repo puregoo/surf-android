@@ -54,4 +54,15 @@ public class ContactLookupTest {
  BookingPhoneResolver.applyResult(c,task,new JSONObject().put("kind","ok").put("booking","402").put("phone","+7***00003"));
  assertNull(ClientStore.phone(c,b,"402"));assertNull(ClientStore.claimContact(c,b,now+120000));
  }
+ @Test public void knownPhoneMergesProvisionalBookingWithoutAnotherRequest()throws Exception{
+ Context c=context();String a=account();long now=System.currentTimeMillis();
+ String known=ClientStore.observe(c,a,booking("501","u2i-known-client","+79000000004"));
+ String provisional=ClientStore.observe(c,a,booking("502","u2i-new-dialog",null));
+ assertNotEquals(known,provisional);
+ ClientStore.queueContact(c,a,"502");
+ assertEquals(known,ClientStore.observe(c,a,booking("502","u2i-new-dialog","+79000000004")));
+ assertEquals("+79000000004",ClientStore.phone(c,a,"502"));
+ assertEquals(1,ClientStore.clients(c,a).length());
+ assertNull(ClientStore.claimContact(c,a,now+120000));
+ }
 }
