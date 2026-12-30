@@ -55,12 +55,11 @@ final class DecemberExport {
  if(!all&&month==null){unclassified.put(row);continue;}
  if(!all&&(month.isBefore(start)||month.isAfter(java.time.YearMonth.from(to))))continue;
  if(partial){java.time.LocalDate day=bookingDay(date,month);if(day==null){unclassified.put(row);continue;}if(day.isBefore(from)||day.isAfter(to))continue;}
- String phone=ClientStore.phone(c,account,rows.getString(0));String source="client_store";
- if(phone==null){source="booking";JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()==1){JSONObject client=clients.optJSONObject(0);if(client!=null)phone=BookingPhoneResolver.normalize(client.optString("phone"));}}
- if(phone==null){String channel=row.optString("conversation_id");JSONArray clients=row.optJSONArray("clients");if(channel.isEmpty()&&clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null)channel=clients.optJSONObject(0).optString("conversation_id");phone=dialogPhone(db,account,channel);if(phone!=null)source="cached_dialog";}
- row.put("phone_source",phone==null?"unavailable":source);row.put("phone",phone==null?JSONObject.NULL:phone);row.put("contact_complete",phone!=null);if(phone==null)missing++;bookings.put(row);
+ String phone=ClientStore.phone(c,account,rows.getString(0));
+ String client=ClientStore.clientId(c,account,rows.getString(0));
+ row.put("client_id",client==null?JSONObject.NULL:client);row.remove("clients");row.remove("phone");row.remove("phone_source");row.put("contact_complete",phone!=null);if(phone==null)missing++;bookings.put(row);
  }}
  }
- return new JSONObject().put("account_id",account).put("scope",all?"all_saved":"date_range").put("date_from",all?JSONObject.NULL:from.toString()).put("date_to",all?JSONObject.NULL:to.toString()).put("complete",false).put("source","local_catalog").put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
+ return new JSONObject().put("account_id",account).put("scope",all?"all_saved":"date_range").put("date_from",all?JSONObject.NULL:from.toString()).put("date_to",all?JSONObject.NULL:to.toString()).put("complete",false).put("source","local_catalog").put("clients",ClientStore.clients(c,account)).put("bookings",bookings).put("unclassified_dates",unclassified).put("missing_contacts",missing);
  }
 }
