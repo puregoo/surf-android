@@ -100,11 +100,14 @@ final class ClientStore {
  static boolean needsContact(Context c,ContactTask task){
  try(SQLiteDatabase db=open(c);Cursor q=db.rawQuery("SELECT 1 FROM contact_tasks t JOIN clients c ON c.account=t.account AND c.id=t.client JOIN booking_clients b ON b.account=t.account AND b.booking=t.booking AND b.client=t.client WHERE t.account=? AND t.client=? AND t.booking=? AND c.phone IS NULL AND NOT EXISTS(SELECT 1 FROM contact_pause p WHERE p.account=t.account)",new String[]{task.account,task.client,task.booking})){return q.moveToFirst();}
  }
+ static void finishWithoutPhone(Context c,ContactTask task){
+ try(SQLiteDatabase db=open(c)){db.execSQL("UPDATE contact_tasks SET attempts=3,retry_at=0 WHERE account=? AND client=? AND booking=?",new Object[]{task.account,task.client,task.booking});}
+ }
  static void pauseContacts(Context c,String account,String reason){
  try(SQLiteDatabase db=open(c)){db.execSQL("INSERT OR REPLACE INTO contact_pause VALUES(?,?)",new Object[]{account,reason});}
  }
  // Explicit user-initiated catalog refresh is the only way to clear an access-error pause.
  static void resumeContacts(Context c,String account){
- try(SQLiteDatabase db=open(c)){db.execSQL("DELETE FROM contact_pause WHERE account=?",new Object[]{account});}
+ try(SQLiteDatabase db=open(c)){db.execSQL("DELETE FROM contact_pause WHERE account=?",new Object[]{account});db.execSQL("DELETE FROM contact_tasks WHERE account=? AND attempts>=3",new Object[]{account});}
  }
 }
