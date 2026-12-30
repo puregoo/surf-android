@@ -37,6 +37,7 @@ final class CollectionScheduler {
  }finally{q.db.endTransaction();}}finally{q.close();}
  }
  private boolean knownPhone(String account,org.json.JSONObject row){
+ if(ClientStore.phone(context,account,row.optString("id"))!=null)return true;
  org.json.JSONArray clients=row.optJSONArray("clients");
  if(clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null&&BookingPhoneResolver.normalize(clients.optJSONObject(0).optString("phone"))!=null)return true;
  java.io.File file=context.getDatabasePath("surf-booking-contacts.sqlite");if(!file.exists())return false;
@@ -44,7 +45,7 @@ final class CollectionScheduler {
  }
  synchronized void saveBookings(Task task,org.json.JSONArray rows,boolean completePage)throws org.json.JSONException{
  db.execSQL("CREATE TABLE IF NOT EXISTS bookings(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
- db.beginTransaction();try{for(int i=0;i<rows.length();i++){org.json.JSONObject row=rows.getJSONObject(i);db.execSQL("INSERT OR REPLACE INTO bookings VALUES(?,?,?)",new Object[]{task.account,row.getString("id"),row.toString()});}for(int i=0;i<rows.length();i++){org.json.JSONObject row=rows.getJSONObject(i);String channel=row.optString("conversation_id");org.json.JSONArray clients=row.optJSONArray("clients");if(channel.isEmpty()&&clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null)channel=clients.optJSONObject(0).optString("conversation_id");if(channel.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}")&&!knownPhone(task.account,row)&&DecemberExport.dialogPhone(db,task.account,channel)==null)enqueue(task.account,"messages",channel);}if(completePage)complete(task);db.setTransactionSuccessful();}finally{db.endTransaction();}
+ db.beginTransaction();try{for(int i=0;i<rows.length();i++){org.json.JSONObject row=rows.getJSONObject(i);String client=ClientStore.observe(context,task.account,row);if(client!=null)row.put("client_id",client);db.execSQL("INSERT OR REPLACE INTO bookings VALUES(?,?,?)",new Object[]{task.account,row.getString("id"),row.toString()});}for(int i=0;i<rows.length();i++){org.json.JSONObject row=rows.getJSONObject(i);String channel=row.optString("conversation_id");org.json.JSONArray clients=row.optJSONArray("clients");if(channel.isEmpty()&&clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null)channel=clients.optJSONObject(0).optString("conversation_id");if(channel.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}")&&!knownPhone(task.account,row)&&DecemberExport.dialogPhone(db,task.account,channel)==null)enqueue(task.account,"messages",channel);}if(completePage)complete(task);db.setTransactionSuccessful();}finally{db.endTransaction();}
  }
  synchronized void close(){db.close();}
  static final class Task{final String account,kind,target;final long revision;Task(String a,String k,String t,long r){account=a;kind=k;target=t;revision=r;}}
