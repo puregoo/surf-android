@@ -15,10 +15,26 @@ final class ResearchLog {
  try(FileOutputStream out=new FileOutputStream(file,true)){out.write(bytes);}
  }catch(Exception e){android.util.Log.w("SurfResearch","Research write failed");}
  }
- static void export(Context c,android.net.Uri uri)throws IOException{ synchronized(ResearchStore.class){ synchronized(ResearchLog.class){
- if(file==null||!file.exists())throw new IOException("No research data");
- try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("No output stream");try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out)){zip.putNextEntry(new java.util.zip.ZipEntry("research.jsonl"));synchronized(ResearchLog.class){try(InputStream in=new FileInputStream(file)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}}zip.closeEntry();File previous=new File(file.getParentFile(),"surf-research.previous.jsonl");if(previous.exists()){zip.putNextEntry(new java.util.zip.ZipEntry("research.previous.jsonl"));try(InputStream in=new FileInputStream(previous)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}zip.closeEntry();}zip.putNextEntry(new java.util.zip.ZipEntry("surf.sqlite"));ResearchStore.snapshot(c,zip);zip.closeEntry();CollectionScheduler.export(c,zip);ResearchCatalog.export(zip);}}
+ private static void copyLog(java.util.zip.ZipOutputStream zip,File source,String name)throws IOException{
+ zip.putNextEntry(new java.util.zip.ZipEntry(name));
+ try(InputStream in=new FileInputStream(source)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);}
+ zip.closeEntry();
  }
+ static void export(Context c,android.net.Uri uri)throws IOException{
+ try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){
+ if(out==null)throw new IOException("No output stream");
+ try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out)){
+ // Protect the rotating files only while copying them; never hold the log lock during database reads.
+ synchronized(ResearchLog.class){
+ if(file==null||!file.exists())throw new IOException("No research data");
+ copyLog(zip,file,"research.jsonl");
+ File previous=new File(file.getParentFile(),"surf-research.previous.jsonl");
+ if(previous.exists())copyLog(zip,previous,"research.previous.jsonl");
+ }
+ zip.putNextEntry(new java.util.zip.ZipEntry("surf.sqlite"));
+ ResearchStore.snapshot(c,zip);zip.closeEntry();
+ CollectionScheduler.export(c,zip);ResearchCatalog.export(zip);
  }}
+ }
  static synchronized void clear(){ResearchCatalog.clear();if(file!=null){file.delete();new File(file.getParentFile(),"surf-research.previous.jsonl").delete();}}
 }
