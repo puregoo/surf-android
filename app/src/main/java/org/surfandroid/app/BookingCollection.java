@@ -40,7 +40,7 @@ final class BookingCollection {
    "const last=cards[cards.length-1];last.scrollIntoView({block:'end',inline:'nearest',behavior:'auto'});"+
    "let box=last.parentElement;while(box&&box!==document.body){const style=getComputedStyle(box);if(/auto|scroll/.test(style.overflowY)&&box.scrollHeight>box.clientHeight+1)break;box=box.parentElement;}"+
    "if(box&&box!==document.body)box.scrollTop=box.scrollHeight;else window.scrollTo(0,document.documentElement.scrollHeight);"+
-   "if(!await until(()=>window[key]&&(window[key].pages!==p.pages||window[key].state!=='more'),20000))return {reason:'no_continuation_observed'};"+
+   "if(!await until(()=>window[key]&&(window[key].pages!==p.pages||window[key].state!=='more'),8000))return {reason:'no_continuation_observed'};"+
    "}return {reason:'traversal_limit'}})()";
  }
 
@@ -77,7 +77,7 @@ final class BookingCollection {
   JSONArray query=data.optJSONArray("query");
   boolean continuation=false;
   if(query!=null)for(int i=0;i<query.length();i++)if("page".equals(query.optString(i)))continuation=true;
-  if(run.pages==0&&continuation||run.pages>0&&!continuation)return;
+  if(run.pages==0&&continuation){trace("response_ignored initial_missing");return;}
   if(run.document!=null&&(!run.document.equals(document)||run.generation!=ObservedEvent.generation()))return;
   run.document=document;run.generation=ObservedEvent.generation();
   int http=data.optInt("status",0);
@@ -89,12 +89,18 @@ final class BookingCollection {
   publish(v,run);
  }
 
+ static boolean hasNewRows(JSONArray rows,Set<String> seen)throws JSONException{
+  for(int i=0;i<rows.length();i++)if(!seen.contains(rows.getJSONObject(i).getString("id")))return true;
+  return false;
+ }
+
  private static void accept(Context c,Run run,JSONObject payload)throws Exception{
   JSONObject parsed=BookingParser.parse(payload);
   JSONArray links=parsed.getJSONArray("next_pages"),rows=parsed.getJSONArray("rows");
   trace("parsed rows="+rows.length()+" rejected="+parsed.getInt("rejected")+" links="+links.length());
   if(parsed.getInt("rejected")!=0||links.length()>1)throw new JSONException("Unsupported catalog page");
-  if(links.length()==1&&!run.cursors.add(links.getString(0)))throw new JSONException("Repeated continuation");
+  if(links.length()==1&&run.cursors.contains(links.getString(0))){trace("response_ignored repeated_cursor");return;}
+  if(run.pages>0&&!hasNewRows(rows,run.ids)){trace("response_ignored no_new_rows");return;}
   JSONArray selected=new JSONArray();
   LocalDate from=null,to=null;
   if(!run.task.target.isEmpty()){
@@ -116,6 +122,7 @@ final class BookingCollection {
   CollectionScheduler q=new CollectionScheduler(c);
   try{
    q.saveBookings(run.task,selected,false);
+   if(links.length()==1)run.cursors.add(links.getString(0));
    run.pages++;
    run.terminal=links.length()==0;
    q.bookingProgress(run.task,"running",run.pages,run.ids.size(),"");

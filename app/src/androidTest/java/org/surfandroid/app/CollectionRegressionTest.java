@@ -60,6 +60,11 @@ public class CollectionRegressionTest {
  JSONObject response=new JSONObject().put("success",new JSONObject().put("tabs",new JSONArray().put(seller)));
  assertEquals("700",BookingParser.parse(response).getJSONArray("rows").getJSONObject(0).getString("total_price"));
  }
+ @Test public void continuationMustAddNewBookingIds()throws Exception{
+ java.util.Set<String> seen=new java.util.HashSet<>(java.util.Arrays.asList("101","102"));
+ assertFalse(BookingCollection.hasNewRows(new JSONArray().put(new JSONObject().put("id","101")),seen));
+ assertTrue(BookingCollection.hasNewRows(new JSONArray().put(new JSONObject().put("id","102")).put(new JSONObject().put("id","103")),seen));
+ }
  @Test public void totalsAreNotServiceItems()throws Exception{
  JSONObject item=new JSONObject().put("ordersOrderItemV3",new JSONObject().put("id","102").put("cardUrl","/service/booking/102").put("priceListValues",new JSONArray().put(new JSONObject().put("title","Service A").put("price","700")).put(new JSONObject().put("title","Service B").put("price","150")).put(new JSONObject().put("title","Итого").put("price","850"))));
  JSONObject seller=new JSONObject().put("tab",new JSONObject().put("type","seller")).put("list",new JSONArray().put(item));
