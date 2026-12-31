@@ -37,4 +37,32 @@ public class BookingExportTest {
  assertEquals("+79000000001",range.getJSONArray("clients").getJSONObject(0).getString("phone"));
  assertEquals(0,range.getInt("missing_contacts"));
  }
+ @Test public void stableDateAndCatalogCompletenessIndependentOfSync()throws Exception{
+ Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+ String account=java.util.UUID.randomUUID().toString();
+ CollectionScheduler q=new CollectionScheduler(c);
+ try{
+ q.enqueue(account,"bookings","");
+ CollectionScheduler.Task task=q.next(account);
+ JSONObject row=booking("901","u2i-fixture-date","31 декабря в 12:00","+79000000011");
+ row.put("booking_date","2026-12-31").put("services",new JSONArray().put(new JSONObject().put("title","Service").put("price","700")).put(new JSONObject().put("title","Итого").put("price","700")));
+ q.saveBookings(task,new JSONArray().put(row),false);
+ q.bookingProgress(task,"running",1,1,"");
+ JSONObject partial=DecemberExport.snapshot(c,account,null,null,YearMonth.of(2028,1));
+ assertFalse(partial.getBoolean("catalog_complete"));
+ assertEquals(1,partial.getInt("pending_booking_sync"));
+ assertEquals("2026-12-31",partial.getJSONArray("bookings").getJSONObject(0).getString("booking_date"));
+ assertEquals(1,partial.getJSONArray("bookings").getJSONObject(0).getJSONArray("services").length());
+ q.finishBookings(task,1,1);
+ JSONObject finished=DecemberExport.snapshot(c,account,null,null,YearMonth.of(2028,1));
+ assertTrue(finished.getBoolean("catalog_complete"));
+ assertTrue(finished.getBoolean("complete"));
+ assertTrue(finished.getBoolean("sync_pending"));
+ assertEquals(1,q.flushBookingSync(account,20));
+ assertEquals(0,q.flushBookingSync(account,20));
+ JSONObject synced=DecemberExport.snapshot(c,account,null,null,YearMonth.of(2028,1));
+ assertEquals(0,synced.getInt("pending_booking_sync"));assertFalse(synced.getBoolean("sync_pending"));
+ try(EventOutbox box=new EventOutbox(c)){assertEquals(1,box.pending(account,10).length());}
+ }finally{q.close();}
+ }
 }
