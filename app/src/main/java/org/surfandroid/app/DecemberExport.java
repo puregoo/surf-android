@@ -54,7 +54,7 @@ final class DecemberExport {
  if(!all&&(from==null||to==null||from.isAfter(to)))throw new IllegalArgumentException("Invalid period");
  JSONArray bookings=new JSONArray(),unclassified=new JSONArray(),clients=new JSONArray();
  java.util.Map<String,JSONObject> directory=new java.util.LinkedHashMap<>();
- int missing=0,pending=0;
+ int missing=0,pending=0,pendingContacts=0,exhaustedContacts=0;boolean contactsPaused=false;
  try(SQLiteDatabase db=c.openOrCreateDatabase("surf-collection.sqlite",Context.MODE_PRIVATE,null);
  SQLiteDatabase contacts=ClientStore.open(c)){
  db.execSQL("CREATE TABLE IF NOT EXISTS bookings(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
@@ -63,6 +63,8 @@ final class DecemberExport {
  db.beginTransaction();try{
  contacts.beginTransaction();try{
  try(Cursor q=db.rawQuery("SELECT COUNT(*) FROM tasks WHERE account=? AND kind IN ('bookings','messages')",new String[]{account})){if(q.moveToFirst())pending=q.getInt(0);}
+ try(Cursor q=contacts.rawQuery("SELECT COUNT(CASE WHEN t.attempts<3 THEN 1 END),COUNT(CASE WHEN t.attempts>=3 THEN 1 END) FROM contact_tasks t JOIN clients c ON c.account=t.account AND c.id=t.client WHERE t.account=? AND c.phone IS NULL",new String[]{account})){if(q.moveToFirst()){pendingContacts=q.getInt(0);exhaustedContacts=q.getInt(1);}}
+ try(Cursor q=contacts.rawQuery("SELECT 1 FROM contact_pause WHERE account=?",new String[]{account})){contactsPaused=q.moveToFirst();}
  try(Cursor rows=db.rawQuery("SELECT id,payload FROM bookings WHERE account=? ORDER BY id",new String[]{account})){
  while(rows.moveToNext()){
  JSONObject row=new JSONObject(rows.getString(1));
@@ -91,6 +93,7 @@ final class DecemberExport {
  .put("date_from",all?JSONObject.NULL:from.toString()).put("date_to",all?JSONObject.NULL:to.toString())
  .put("complete",false).put("source","local_catalog").put("exported_at_ms",System.currentTimeMillis())
  .put("clients",clients).put("bookings",bookings).put("unclassified_dates",unclassified)
- .put("missing_contacts",missing).put("pending_collection_tasks",pending);
+ .put("missing_contacts",missing).put("pending_collection_tasks",pending)
+ .put("pending_contact_tasks",pendingContacts).put("exhausted_contact_tasks",exhaustedContacts).put("contact_collection_paused",contactsPaused);
  }
 }
