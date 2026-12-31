@@ -43,8 +43,8 @@ public final class SurfCoreService extends Service {
  nextCollection=now+15000;
  String account=ObservedEvent.verifiedAccount();
  if(account!=null){
- CollectionScheduler q=new CollectionScheduler(this);
- try{q.flushBookingSync(account,20);}catch(RuntimeException e){ResearchLog.add("LIFECYCLE","booking.outbox.flush_failed "+e.getClass().getSimpleName());}finally{q.close();}
+ try{CollectionScheduler q=new CollectionScheduler(this);try{q.flushBookingSync(account,20);}finally{q.close();}}
+ catch(RuntimeException e){ResearchLog.add("LIFECYCLE","booking.outbox.flush_failed "+e.getClass().getSimpleName());}
  }
  try{collector.tick();BookingPhoneResolver.tick(this);AvailabilityCollector.tick(this);}catch(RuntimeException e){ResearchLog.add("LIFECYCLE","collection.tick_failed "+e.getClass().getSimpleName());DiagnosticLog.add("WARN","Collection tick failed: "+e.getClass().getSimpleName());}
  }
