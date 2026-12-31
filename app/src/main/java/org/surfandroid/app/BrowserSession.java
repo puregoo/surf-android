@@ -123,7 +123,7 @@ public final class BrowserSession {
  complete(null);
  }
  static void attach(Context c,android.widget.LinearLayout parent){WebView v=get(c);detach();parent.addView(v,new android.widget.LinearLayout.LayoutParams(-1,0,1));v.onResume();ResearchLog.add("LIFECYCLE","webview.resume");if(!localFixture&&!busy()&&v.getUrl()!=null&&platform.allowsNavigation(Uri.parse(v.getUrl())))observer.start(v);}
- static void background(ViewGroup owner,boolean active){if(web==null||web.getParent()!=owner)return;detach();ResearchLog.add("LIFECYCLE","webview.detach active="+active+" busy="+busy());if(!active&&!busy()){observer.stop();web.onPause();ResearchLog.add("LIFECYCLE","webview.pause");}CookieManager.getInstance().flush();}
+ static void background(ViewGroup owner,boolean active){if(web==null||web.getParent()!=owner)return;detach();ResearchLog.add("LIFECYCLE","webview.detach active="+active+" busy="+busy());if(!active&&!busy()){observer.stop();web.onPause();ResearchLog.add("LIFECYCLE","webview.pause");}CookieManager.getInstance().flush();if(active)SurfCoreService.browserDetached();}
  static void detach(){if(web!=null&&web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);}
  static void releaseIfDetached(){if(web!=null&&web.getParent()==null){observer.abandon();ObservedEvent.reset();DiagnosticLog.clear();WebView old=web;web=null;CookieManager.getInstance().flush();old.destroy();ResearchLog.add("LIFECYCLE","webview.destroy detached");complete(null);}}
 }
