@@ -54,4 +54,13 @@ public class CollectionRegressionTest {
  JSONObject result=BookingParser.parse(response);
  assertEquals(1,result.getJSONArray("rows").length());assertEquals(0,result.getInt("rejected"));
  }
+ @Test public void totalsAreNotServiceItems()throws Exception{
+ JSONObject item=new JSONObject().put("ordersOrderItemV3",new JSONObject().put("id","102").put("cardUrl","/service/booking/102").put("priceListValues",new JSONArray().put(new JSONObject().put("title","Service A").put("price","700")).put(new JSONObject().put("title","Service B").put("price","150")).put(new JSONObject().put("title","Итого").put("price","850"))));
+ JSONObject seller=new JSONObject().put("tab",new JSONObject().put("type","seller")).put("list",new JSONArray().put(item));
+ JSONObject response=new JSONObject().put("success",new JSONObject().put("tabs",new JSONArray().put(seller)));
+ JSONObject row=BookingParser.parse(response).getJSONArray("rows").getJSONObject(0);
+ assertEquals(2,row.getJSONArray("services").length());
+ assertEquals("850",row.getString("total_price"));
+ assertEquals(3,row.getJSONArray("priceListValues").length());
+ }
 }
