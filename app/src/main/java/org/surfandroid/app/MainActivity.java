@@ -76,6 +76,9 @@ public class MainActivity extends Activity {
  String account=ObservedEvent.verifiedAccount();if(account==null){showActionResult("Аккаунт не подтверждён");return;}
  ClientStore.resumeContacts(this,account);
  CollectionScheduler q=new CollectionScheduler(this);try{q.enqueue(account,"bookings",from+"/"+to);}finally{q.close();}
+ if(!profiles.active()){profiles.save(true,profiles.heartbeat(),profiles.recovery(),profiles.interval());}
+ applyProfile();
+ DiagnosticLog.add("CORE","Booking collection requested; background service enabled");
  showActionResult("Обновление записей поставлено в очередь. Сбор выполняется в фоновом режиме после сворачивания приложения.");
  }
  private String exportAccount;
