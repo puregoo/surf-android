@@ -19,6 +19,15 @@ public final class SurfCoreService extends Service {
  }catch(Exception e){DiagnosticLog.add("CORE","Sync disabled: trusted bootstrap configuration unavailable");return null;}
  }
  private final Handler h=new Handler(Looper.getMainLooper());
+ private static SurfCoreService instance;
+ static void browserDetached(){
+ SurfCoreService service=instance;
+ if(service!=null&&running)service.h.post(service::collect);
+ }
+ private final Runnable collectionPump=new Runnable(){public void run(){
+ if(!running)return;
+ collect();h.postDelayed(this,5000L);
+ }};
  private long nextCollection,lastTick,lastUptime;
  private void lifecycle(String detail){ResearchLog.add("LIFECYCLE",detail);}
  @Override public void onTrimMemory(int level){super.onTrimMemory(level);lifecycle("service.trim_memory level="+level);}
@@ -29,7 +38,7 @@ public final class SurfCoreService extends Service {
  static void unreadChanged(){}
  static void newBooking(){}
  private void collect(){
- if(!BrowserSession.detached()||BrowserSession.busy())return;
+ if(!running||!BrowserSession.detached()||BrowserSession.busy())return;
  long now=SystemClock.elapsedRealtime();if(now<nextCollection)return;
  nextCollection=now+15000;try{collector.tick();BookingPhoneResolver.tick(this);AvailabilityCollector.tick(this);}catch(RuntimeException e){DiagnosticLog.add("WARN","Collection tick failed: "+e.getClass().getSimpleName());}
  }
@@ -41,8 +50,7 @@ public final class SurfCoreService extends Service {
  power.apply(p.wakeLock()&&p.heartbeat()&&!BrowserSession.busy());
  lifecycle("service.tick elapsed_gap="+(lastTick==0?0:elapsed-lastTick)+" sleep_gap="+(lastTick==0?0:Math.max(0,elapsed-lastTick-(uptime-lastUptime)))+" interactive="+pm.isInteractive()+" idle="+pm.isDeviceIdleMode()+" wake_lock="+power.held()+" detached="+BrowserSession.detached()+" pss_kb="+android.os.Debug.getPss());lastTick=elapsed;lastUptime=uptime;
  if(p.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(SurfCoreService.this),ok->{lifecycle("webview.probe ok="+ok+" wake_lock="+power.held());power.release();BrowserSession.health=ok?"JS OK":"JS timeout/error";notifyState();});
- collect();
- h.postDelayed(this,Math.min(5000L,p.interval()*1000L));
+ h.postDelayed(this,Math.max(1000L,p.interval()*1000L));
  }};
  @Override public void onCreate(){super.onCreate();ResearchLog.init(this);lifecycle("service.create");previousExit();try(ActionQueue q=new ActionQueue(this)){q.recoverInterrupted();}collector=new CollectionExecutor(this);sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
  private Notification notification(){
@@ -55,8 +63,8 @@ public final class SurfCoreService extends Service {
  lifecycle("service.start restart="+(intent==null)+" flags="+flags);ProfileManager p=new ProfileManager(this);
  if(intent!=null&&STOP.equals(intent.getAction())){p.save(false,p.heartbeat(),p.recovery(),p.interval());stopSelf();return START_NOT_STICKY;}
  if(!p.active()){stopSelf();return START_NOT_STICKY;}
- running=true;startForeground(1,notification());BrowserSession.get(this);h.removeCallbacks(tick);h.post(tick);if(sync!=null)ObservedEvent.setSessionListener(sync::session);return START_STICKY;
+ running=true;instance=this;startForeground(1,notification());BrowserSession.get(this);h.removeCallbacks(tick);h.post(tick);h.removeCallbacks(collectionPump);h.post(collectionPump);if(sync!=null)ObservedEvent.setSessionListener(sync::session);return START_STICKY;
  }
- @Override public void onDestroy(){lifecycle("service.destroy");running=false;ObservedEvent.setSessionListener(null);if(sync!=null)sync.close();ObservedEvent.setSink(null);if(eventSink!=null)eventSink.close();power.release();h.removeCallbacksAndMessages(null);monitor.cancel();BrowserSession.releaseIfDetached();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){lifecycle("service.destroy");running=false;if(instance==this)instance=null;ObservedEvent.setSessionListener(null);if(sync!=null)sync.close();ObservedEvent.setSink(null);if(eventSink!=null)eventSink.close();power.release();h.removeCallbacksAndMessages(null);monitor.cancel();BrowserSession.releaseIfDetached();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }
