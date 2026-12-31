@@ -92,4 +92,55 @@ public class CollectionRegressionTest {
  assertTrue(q.next(account,62003L).revision>old.revision);
  }finally{q.close();}
  }
+ @Test public void visibleCardLinkFallbackAndConflict()throws Exception{
+ JSONObject contact=new JSONObject().put("type","contacts").put("title","Fixture");
+ JSONObject link=new JSONObject().put("type","attributedText").put("text",new JSONObject().put("attributes",new JSONObject().put("name",new JSONObject().put("value",new JSONObject().put("url","https://avito.ru/profile/messenger/channel/u2i-fixture")))));
+ JSONObject response=new JSONObject().put("status","ok").put("result",new JSONObject().put("params",new JSONArray().put(contact).put(link)));
+ JSONObject row=BookingDetailsParser.parse(response,"101");
+ assertEquals("u2i-fixture",DecemberExport.clientChannel(row));
+ contact.put("url","/profile/messenger/channel/u2i-other");
+ row=BookingDetailsParser.parse(response,"101");
+ assertEquals("",DecemberExport.clientChannel(row));
+ assertNull(BookingDetailsParser.channelFromUrl("https://example.org/profile/messenger/channel/u2i-fixture"));
+ }
+ @Test public void savedDateAndLegacyTotalRemainStable()throws Exception{
+ JSONObject row=new JSONObject().put("date","31 декабря").put("status","completed").put("booking_date","2026-12-31").put("services",new JSONArray().put(new JSONObject().put("title","Service").put("price","700")).put(new JSONObject().put("title","Итого").put("price","700")));
+ assertEquals(LocalDate.of(2026,12,31),DecemberExport.storedDay(row,YearMonth.of(2028,1)));
+ DecemberExport.normalizeServices(row);DecemberExport.normalizeServices(row);
+ assertEquals(1,row.getJSONArray("services").length());
+ assertEquals("700",row.getString("total_price"));
+ }
+ @Test public void partialTraversalIsNotACompleteCatalog()throws Exception{
+ Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+ String account=java.util.UUID.randomUUID().toString();
+ CollectionScheduler q=new CollectionScheduler(c);
+ try{
+ q.enqueue(account,"bookings","");
+ CollectionScheduler.Task t=q.next(account);
+ q.bookingProgress(t,"partial",1,20,"no_continuation_observed");
+ assertFalse(DecemberExport.snapshot(c,account,null,null,YearMonth.of(2026,12)).getBoolean("catalog_complete"));
+ q.finishBookings(t,2,40);
+ JSONObject complete=DecemberExport.snapshot(c,account,null,null,YearMonth.of(2026,12));
+ assertTrue(complete.getBoolean("catalog_complete"));
+ assertEquals(2,complete.getJSONArray("booking_progress").getJSONObject(0).getInt("pages"));
+ q.enqueue(account,"bookings","");
+ assertFalse(DecemberExport.snapshot(c,account,null,null,YearMonth.of(2026,12)).getBoolean("catalog_complete"));
+ }finally{q.close();}
+ }
+ @Test public void nativeTraversalScriptExecutesOnIsolatedWebViewFixture()throws Exception{
+ android.app.Instrumentation ins=InstrumentationRegistry.getInstrumentation();
+ java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+ String[] result=new String[1];
+ String key="__surf_catalog_0123456789abcdef0123456789abcdef";
+ String setup="(()=>{const card=document.createElement('div');card.setAttribute('data-marker','card-cell');card.style.cssText='display:block;width:100px;height:40px';document.body.appendChild(card);window["+JSONObject.quote(key)+"]={state:'more',pages:1};card.scrollIntoView=()=>{window["+JSONObject.quote(key)+"]={state:'complete',pages:2}};return true})()";
+ try{
+ ins.runOnMainSync(()->{
+ BrowserSession.localFixture=true;
+ assertTrue(BrowserSession.executeScenario(ins.getTargetContext(),BookingCollection.URL,java.util.Arrays.asList(setup,BookingCollection.traversalScript(key)),v->{result[0]=v;done.countDown();}));
+ });
+ assertTrue(done.await(60,java.util.concurrent.TimeUnit.SECONDS));
+ assertNotNull(result[0]);
+ assertEquals("complete",new JSONObject(new JSONArray(result[0]).getString(1)).getString("reason"));
+ }finally{ins.runOnMainSync(()->{BrowserSession.releaseIfDetached();BrowserSession.localFixture=false;});}
+ }
 }
