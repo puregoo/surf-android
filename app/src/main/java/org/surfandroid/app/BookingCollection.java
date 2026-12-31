@@ -17,7 +17,7 @@ final class BookingCollection {
   String document,failure="";
   long generation;
   int pages,unknown;
-  boolean terminal,syncFailed;
+  boolean terminal;
   Run(CollectionScheduler.Task t){task=t;}
  }
  private static void trace(String message){ResearchLog.add("LIFECYCLE","booking.collection "+message);}
@@ -107,7 +107,6 @@ final class BookingCollection {
    }
    row.put("account_id",run.task.account);selected.put(row);
   }
-  JSONArray eventRows=new JSONArray(selected.toString());
   CollectionScheduler q=new CollectionScheduler(c);
   try{
    q.saveBookings(run.task,selected,false);
@@ -116,13 +115,7 @@ final class BookingCollection {
    q.bookingProgress(run.task,"running",run.pages,run.ids.size(),"");
   }finally{q.close();}
   trace("saved rows="+selected.length()+" pages="+run.pages+" unknown_dates="+run.unknown);
-  try(VerifiedEventSink sink=new VerifiedEventSink(c)){
-   for(int i=0;i<eventRows.length();i++){
-    JSONObject row=eventRows.getJSONObject(i);
-    String fingerprint=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
-    sink.submit(run.task.account,fingerprint,row);
-   }
-  }catch(Exception e){run.syncFailed=true;trace("outbox.failed "+e.getClass().getSimpleName());}
+
  }
 
  private static void finish(Context c,Run run,String value){
@@ -139,14 +132,12 @@ final class BookingCollection {
    }
    CollectionScheduler q=new CollectionScheduler(c);
    try{
-    if(reason.isEmpty()&&run.terminal&&!run.syncFailed){
+    if(reason.isEmpty()&&run.terminal){
      q.finishBookings(run.task,run.pages,run.ids.size());trace("finished pages="+run.pages+" unique_rows="+run.ids.size());
     }else{
-     boolean syncOnly=reason.isEmpty()&&run.terminal&&run.syncFailed;
-     if(syncOnly)reason="outbox_pending";
-     q.bookingProgress(run.task,syncOnly?"sync_pending":"partial",run.pages,run.ids.size(),reason);
+     q.bookingProgress(run.task,"partial",run.pages,run.ids.size(),reason);
      // A failed contract or unobserved continuation is not retried automatically.
-     q.defer(run.task,syncOnly||"scenario_interrupted".equals(reason)||"initial_not_observed".equals(reason)?System.currentTimeMillis()+300000L:Long.MAX_VALUE);
+     q.defer(run.task,"scenario_interrupted".equals(reason)||"initial_not_observed".equals(reason)?System.currentTimeMillis()+300000L:Long.MAX_VALUE);
      trace("incomplete reason="+reason+" pages="+run.pages);
      DiagnosticLog.add("WARN","Booking collection incomplete: "+reason);
     }
