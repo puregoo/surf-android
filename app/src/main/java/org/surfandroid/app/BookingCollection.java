@@ -12,8 +12,13 @@ final class BookingCollection {
  if(failed||!received||!active.account.equals(ObservedEvent.verifiedAccount())){trace("incomplete failed="+failed+" received="+received+" account_valid="+active.account.equals(ObservedEvent.verifiedAccount()));DiagnosticLog.add("WARN","Booking collection incomplete; task retained");active=null;return;}
  if(pages.isEmpty()){trace("finished continuation_pages="+seen.size());DiagnosticLog.add("CORE","Booking catalog traversal finished: "+seen.size()+" continuation pages");CollectionScheduler q=new CollectionScheduler(c);try{q.complete(active);}finally{q.close();active=null;}return;}
  String next=pages.removeFirst();received=false;initialResponse=false;trace("continuation.start remaining="+pages.size());
- String js="(async()=>{const r=await fetch("+JSONObject.quote(next)+",{credentials:'same-origin'});if(!r.ok)return {http:r.status};const t=await r.text();if(t.length>524288)return {error:'size'};return JSON.parse(t)})()";
+ String js=pageScript(next);
  new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings",js,value->{try{Object decoded=new JSONTokener(new JSONArray(value).getString(0)).nextValue();if(!(decoded instanceof JSONObject))throw new JSONException("Invalid page");JSONObject response=(JSONObject)decoded;if(response.has("http")){trace("continuation.http="+response.optInt("http"));throw new JSONException("HTTP failure");}accept(c,response); }catch(Exception e){failed=true;trace("continuation.failed "+e.getClass().getSimpleName());DiagnosticLog.add("WARN","Booking pagination stopped");}finish(c);})){active=null;}});
+ }
+ // The observed catalog endpoint accepts POST, including its cursor URL.
+ static String pageScript(String next){
+ if(next==null||!next.startsWith("/api/2/serviceBooking/orders?")||next.length()>2048||next.contains("#"))throw new IllegalArgumentException("Invalid continuation");
+ return "(async()=>{const r=await fetch("+JSONObject.quote(next)+",{method:'POST',credentials:'same-origin',redirect:'error'});if(!r.ok)return {http:r.status};const t=await r.text();if(t.length>524288)return {error:'size'};return JSON.parse(t)})()";
  }
  static void start(Context c,CollectionScheduler.Task task){
  if(active!=null)return;
