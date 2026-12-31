@@ -63,4 +63,12 @@ public class CollectionRegressionTest {
  assertEquals("850",row.getString("total_price"));
  assertEquals(3,row.getJSONArray("priceListValues").length());
  }
+ @Test public void paginationPreservesCursorAndUsesPost(){
+ String link="/api/2/serviceBooking/orders?page=inactive+1798429500";
+ String js=BookingCollection.pageScript(link);
+ assertTrue(js.contains(org.json.JSONObject.quote(link)));
+ assertTrue(js.contains("method:'POST'"));
+ assertTrue(js.contains("redirect:'error'"));
+ try{BookingCollection.pageScript("https://example.org/api/2/serviceBooking/orders?page=1");fail("External URL accepted");}catch(IllegalArgumentException expected){}
+ }
 }
