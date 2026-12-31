@@ -37,6 +37,34 @@ public class BookingExportTest {
  assertEquals("+79000000001",range.getJSONArray("clients").getJSONObject(0).getString("phone"));
  assertEquals(0,range.getInt("missing_contacts"));
  }
+ @Test public void detailsAndMessagesSurviveCatalogRefreshEvenWithKnownPhone()throws Exception{
+ Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+ String a=java.util.UUID.randomUUID().toString();
+ CollectionScheduler q=new CollectionScheduler(c);
+ try{
+ CollectionScheduler.Task catalog=new CollectionScheduler.Task(a,"bookings","2026-12-01/2026-12-31",1);
+ JSONObject first=new JSONObject().put("id","777").put("date","1 декабря").put("status","completed").put("services",new JSONArray().put(new JSONObject().put("title","Fixture service").put("price","700")));
+ q.saveBookings(catalog,new JSONArray().put(first),false);
+ CollectionScheduler.Task details=new CollectionScheduler.Task(a,"booking_details","777",1);
+ JSONObject detail=booking("777","u2i-enrichment","1 декабря","+79000000011").put("date_price_text","Fixture");
+ assertTrue(q.saveBookingDetails(details,detail));
+ q.saveBookings(catalog,new JSONArray().put(new JSONObject(first.toString()).put("status","confirmed")),false);
+ JSONObject partial=DecemberExport.snapshot(c,a,null,null,YearMonth.of(2026,12));
+ assertEquals(1,partial.getJSONArray("bookings").length());
+ assertEquals("u2i-enrichment",partial.getJSONArray("bookings").getJSONObject(0).getString("conversation_id"));
+ assertEquals(0,partial.getInt("missing_booking_details"));assertEquals(1,partial.getInt("pending_message_tasks"));
+ assertEquals(1,partial.getJSONArray("bookings").getJSONObject(0).getJSONArray("services").length());
+ CollectionScheduler.Task history=new CollectionScheduler.Task(a,"messages","u2i-enrichment",1);
+ JSONArray message=new JSONArray().put(new JSONObject().put("id","m1").put("conversation_id","u2i-enrichment").put("text","Fixture message"));
+ q.saveMessagePage(history,message);
+ JSONObject incomplete=DecemberExport.snapshot(c,a,null,null,YearMonth.of(2026,12));
+ assertEquals(1,incomplete.getJSONArray("messages").length());assertEquals(1,incomplete.getInt("incomplete_dialog_histories"));
+ q.commitMessages(history,message,"m1");
+ JSONObject finished=DecemberExport.snapshot(c,a,null,null,YearMonth.of(2026,12));
+ assertEquals(0,finished.getInt("incomplete_dialog_histories"));assertEquals(1,finished.getJSONArray("messages").length());
+ assertEquals("+79000000011",finished.getJSONArray("clients").getJSONObject(0).getString("phone"));
+ }finally{q.close();}
+ }
  @Test public void stableDateAndCatalogCompletenessIndependentOfSync()throws Exception{
  Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
  String account=java.util.UUID.randomUUID().toString();
@@ -56,7 +84,7 @@ public class BookingExportTest {
  q.finishBookings(task,1,1);
  JSONObject finished=DecemberExport.snapshot(c,account,null,null,YearMonth.of(2028,1));
  assertTrue(finished.getBoolean("catalog_complete"));
- assertTrue(finished.getBoolean("complete"));
+ assertFalse(finished.getBoolean("complete")); // Card details and message history are still pending.
  assertTrue(finished.getBoolean("sync_pending"));
  assertEquals(1,q.flushBookingSync(account,20));
  assertEquals(0,q.flushBookingSync(account,20));

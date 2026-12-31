@@ -16,6 +16,7 @@ final class CollectionExecutor {
  if(task==null)return;
  DiagnosticLog.add("CORE","Collection dispatch: "+task.kind);
  if("bookings".equals(task.kind)){BookingCollection.start(context,task);return;}
+ if("booking_details".equals(task.kind)){BookingDetailsCollection.start(context,task);return;}
  if("messages".equals(task.kind)){startMessages(task);return;}
  if("dialogs".equals(task.kind)){
  BrowserSession.executeLocal(context,"https://www.avito.ru/profile/messenger","document.readyState",value->{if(value==null)DiagnosticLog.add("WARN","Dialog navigation failed; task retained");});
@@ -45,10 +46,11 @@ final class CollectionExecutor {
  if(total>1048576)throw new JSONException("History byte limit");
  JSONObject page=new StructuredRuntime(new AdapterStore(context,AdapterUpdates.trustedKey(context)).load("structured")).parse(payload,"messages",task.target);
  JSONArray added=collector.accept(page);
+ CollectionScheduler partial=new CollectionScheduler(context);try{partial.saveMessagePage(task,added);}finally{partial.close();}
  for(int i=0;i<added.length();i++)rows.put(added.getJSONObject(i));
  if(collector.finished()){
  CollectionScheduler q=new CollectionScheduler(context);
- try{if(rows.length()>0)q.commitMessages(task,rows,rows.getJSONObject(0).getString("id"));else q.complete(task);}finally{q.close();}
+ try{if(rows.length()>0)q.commitMessages(task,rows,rows.getJSONObject(0).getString("id"));else q.finishEmptyMessages(task);}finally{q.close();}
  collecting=false;
  }else{
  String next=page.getString("cursor");

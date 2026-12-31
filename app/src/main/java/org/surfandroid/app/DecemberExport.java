@@ -67,18 +67,22 @@ final class DecemberExport {
  boolean all=from==null&&to==null;
  if(account==null||account.isEmpty())throw new IllegalStateException("Account not verified");
  if(!all&&(from==null||to==null||from.isAfter(to)))throw new IllegalArgumentException("Invalid period");
- JSONArray bookings=new JSONArray(),unclassified=new JSONArray(),clients=new JSONArray(),progress=new JSONArray();
+ JSONArray bookings=new JSONArray(),unclassified=new JSONArray(),clients=new JSONArray(),progress=new JSONArray(),dialogs=new JSONArray(),messages=new JSONArray();
+ java.util.Set<String> channels=new java.util.LinkedHashSet<>();
+ int missingDetails=0,missingDialogs=0,pendingDetails=0,pendingMessages=0,incompleteHistories=0;
  java.util.Map<String,JSONObject> directory=new java.util.LinkedHashMap<>();
  int missing=0,pending=0,pendingBookings=0,pendingDialogs=0,pendingContacts=0,exhaustedContacts=0,unknownDates=0,pendingSync=0;boolean contactsPaused=false,catalogComplete=false,syncPending=false;
  try(SQLiteDatabase db=c.openOrCreateDatabase("surf-collection.sqlite",Context.MODE_PRIVATE,null);
  SQLiteDatabase contacts=ClientStore.open(c)){
  db.execSQL("CREATE TABLE IF NOT EXISTS bookings(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
  db.execSQL("CREATE TABLE IF NOT EXISTS tasks(account TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,revision INTEGER NOT NULL,PRIMARY KEY(account,kind,target))");
- CollectionScheduler.createBookingProgress(db);CollectionScheduler.createBookingSync(db);
+ CollectionScheduler.createBookingProgress(db);CollectionScheduler.createBookingSync(db);CollectionScheduler.createDetailSchema(db);
+ db.execSQL("CREATE TABLE IF NOT EXISTS messages(account TEXT NOT NULL,channel TEXT NOT NULL,message_id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,channel,message_id))");
+ db.execSQL("CREATE TABLE IF NOT EXISTS checkpoints(account TEXT NOT NULL,channel TEXT NOT NULL,message_id TEXT NOT NULL,PRIMARY KEY(account,channel))");
  // Same lock order as CollectionScheduler: catalog first, client store second.
  db.beginTransaction();try{
  contacts.beginTransaction();try{
- try(Cursor q=db.rawQuery("SELECT COUNT(*),COUNT(CASE WHEN kind='bookings' THEN 1 END),COUNT(CASE WHEN kind='dialogs' THEN 1 END) FROM tasks WHERE account=? AND kind IN ('bookings','messages','dialogs')",new String[]{account})){if(q.moveToFirst()){pending=q.getInt(0);pendingBookings=q.getInt(1);pendingDialogs=q.getInt(2);}}
+ try(Cursor q=db.rawQuery("SELECT COUNT(*),COUNT(CASE WHEN kind='bookings' THEN 1 END),COUNT(CASE WHEN kind='dialogs' THEN 1 END),COUNT(CASE WHEN kind='booking_details' THEN 1 END),COUNT(CASE WHEN kind='messages' THEN 1 END) FROM tasks WHERE account=? AND kind IN ('bookings','messages','dialogs','booking_details')",new String[]{account})){if(q.moveToFirst()){pending=q.getInt(0);pendingBookings=q.getInt(1);pendingDialogs=q.getInt(2);pendingDetails=q.getInt(3);pendingMessages=q.getInt(4);}}
  try(Cursor q=contacts.rawQuery("SELECT COUNT(CASE WHEN t.attempts<3 THEN 1 END),COUNT(CASE WHEN t.attempts>=3 THEN 1 END) FROM contact_tasks t JOIN clients c ON c.account=t.account AND c.id=t.client WHERE t.account=? AND c.phone IS NULL",new String[]{account})){if(q.moveToFirst()){pendingContacts=q.getInt(0);exhaustedContacts=q.getInt(1);}}
  try(Cursor q=contacts.rawQuery("SELECT 1 FROM contact_pause WHERE account=?",new String[]{account})){contactsPaused=q.moveToFirst();}
  try(Cursor q=db.rawQuery("SELECT COUNT(*) FROM booking_sync_pending WHERE account=?",new String[]{account})){if(q.moveToFirst())pendingSync=q.getInt(0);}
@@ -107,8 +111,23 @@ final class DecemberExport {
  row.put("contact_complete",phone!=null);row.put("booking_date",day==null?JSONObject.NULL:day.toString());
  normalizeServices(row);
  if(!all&&day==null){unclassified.put(row);continue;}
+ try(Cursor detail=db.rawQuery("SELECT payload FROM booking_details WHERE account=? AND booking=?",new String[]{account,rows.getString(0)})){
+ boolean found=detail.moveToFirst();row.put("details_observed",found);
+ if(found){JSONObject d=new JSONObject(detail.getString(0));JSONArray detailServices=d.optJSONArray("services");if(detailServices!=null)row.put("detail_services",detailServices);}else missingDetails++;
+ }
+ String channel=clientChannel(row);
+ if(channel.isEmpty())missingDialogs++;else{channels.add(channel);row.put("conversation_url","https://www.avito.ru/profile/messenger/channel/"+channel);}
  if(phone==null)missing++;bookings.put(row);
  }}
+ for(String channel:channels){
+ boolean history;
+ try(Cursor q=db.rawQuery("SELECT 1 FROM message_history WHERE account=? AND channel=? UNION SELECT 1 FROM checkpoints WHERE account=? AND channel=?",new String[]{account,channel,account,channel})){history=q.moveToFirst();}
+ try(Cursor q=db.rawQuery("SELECT 1 FROM tasks WHERE account=? AND kind='messages' AND target=?",new String[]{account,channel})){if(q.moveToFirst())history=false;}
+ if(!history)incompleteHistories++;
+ int count=0;
+ try(Cursor q=db.rawQuery("SELECT payload FROM messages WHERE account=? AND channel=? ORDER BY rowid",new String[]{account,channel})){while(q.moveToNext()){messages.put(new JSONObject(q.getString(0)));count++;}}
+ dialogs.put(new JSONObject().put("conversation_id",channel).put("url","https://www.avito.ru/profile/messenger/channel/"+channel).put("messages_complete",history).put("message_count",count));
+ }
  for(JSONObject client:directory.values())clients.put(client);
  contacts.setTransactionSuccessful();
  }finally{contacts.endTransaction();}
@@ -117,8 +136,9 @@ final class DecemberExport {
  }
  return new JSONObject().put("account_id",account).put("scope",all?"all_saved":"date_range")
  .put("date_from",all?JSONObject.NULL:from.toString()).put("date_to",all?JSONObject.NULL:to.toString())
- .put("complete",catalogComplete&&unknownDates==0&&missing==0).put("catalog_complete",catalogComplete&&unknownDates==0).put("contacts_complete",missing==0&&bookings.length()>0).put("booking_progress",progress).put("source","local_catalog").put("exported_at_ms",System.currentTimeMillis())
- .put("clients",clients).put("bookings",bookings).put("unclassified_dates",unclassified)
+ .put("complete",catalogComplete&&unknownDates==0&&missing==0&&missingDetails==0&&missingDialogs==0&&incompleteHistories==0).put("catalog_complete",catalogComplete&&unknownDates==0).put("contacts_complete",missing==0&&bookings.length()>0).put("booking_progress",progress).put("source","local_catalog").put("exported_at_ms",System.currentTimeMillis())
+ .put("clients",clients).put("bookings",bookings).put("dialogs",dialogs).put("messages",messages).put("unclassified_dates",unclassified)
+ .put("missing_booking_details",missingDetails).put("missing_dialog_links",missingDialogs).put("incomplete_dialog_histories",incompleteHistories).put("pending_detail_tasks",pendingDetails).put("pending_message_tasks",pendingMessages)
  .put("missing_contacts",missing).put("pending_collection_tasks",pending).put("pending_booking_tasks",pendingBookings).put("pending_dialog_tasks",pendingDialogs).put("unknown_date_count",unknownDates).put("sync_pending",syncPending||pendingSync>0).put("pending_booking_sync",pendingSync)
  .put("pending_contact_tasks",pendingContacts).put("exhausted_contact_tasks",exhaustedContacts).put("contact_collection_paused",contactsPaused);
  }

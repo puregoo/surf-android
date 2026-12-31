@@ -102,21 +102,14 @@ final class BookingCollection {
   if(links.length()==1&&run.cursors.contains(links.getString(0))){trace("response_ignored repeated_cursor");return;}
   if(run.pages>0&&!hasNewRows(rows,run.ids)){trace("response_ignored no_new_rows");return;}
   JSONArray selected=new JSONArray();
-  LocalDate from=null,to=null;
-  if(!run.task.target.isEmpty()){
-   String[] bounds=run.task.target.split("/",-1);if(bounds.length!=2)throw new JSONException("Invalid collection period");
-   from=LocalDate.parse(bounds[0]);to=LocalDate.parse(bounds[1]);if(from.isAfter(to))throw new JSONException("Invalid period");
-  }
+  // Collection always retains every observed booking; date ranges belong to export only.
   for(int i=0;i<rows.length();i++){
    JSONObject row=rows.getJSONObject(i);
    run.ids.add(row.getString("id"));
    YearMonth month=DecemberExport.bookingMonth(row.optString("date"),row.optString("status"),run.reference);
    LocalDate day=month==null?null:DecemberExport.bookingDay(row.optString("date"),month);
-   if(day==null){run.unknown++;if(from!=null)continue;}
-   else{
-    row.put("booking_date",day.toString());
-    if(from!=null&&(day.isBefore(from)||day.isAfter(to)))continue;
-   }
+   if(day==null)run.unknown++;
+   else row.put("booking_date",day.toString());
    row.put("account_id",run.task.account);selected.put(row);
   }
   CollectionScheduler q=new CollectionScheduler(c);
@@ -137,8 +130,7 @@ final class BookingCollection {
    String reason=run.failure;
    if(!run.task.account.equals(ObservedEvent.verifiedAccount()))reason="account_changed";
    else if(reason.isEmpty()&&value==null)reason="scenario_interrupted";
-   else if(reason.isEmpty()&&run.terminal&&run.unknown>0&&!run.task.target.isEmpty())reason="unclassified_dates";
-   else if(reason.isEmpty()&&!run.terminal){
+    else if(reason.isEmpty()&&!run.terminal){
     try{reason=new JSONObject(new JSONArray(value).getString(0)).optString("reason","incomplete");}
     catch(Exception e){reason="incomplete";}
     if(!Arrays.asList("wrong_page","initial_not_observed","invalid_state","list_not_visible","no_continuation_observed","traversal_limit").contains(reason))reason="incomplete";
