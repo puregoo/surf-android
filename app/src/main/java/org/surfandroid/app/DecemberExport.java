@@ -31,6 +31,21 @@ final class DecemberExport {
  java.util.regex.Matcher ru=java.util.regex.Pattern.compile("(?iu)(?<![0-9])([0-9]{1,2})\\s+(?:январ|феврал|март|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр)").matcher(date);
  try{return month.atDay(Integer.parseInt(iso.find()?iso.group(1):ru.find()?ru.group(1):"0"));}catch(java.time.DateTimeException|NumberFormatException e){return null;}
  }
+ static java.time.LocalDate storedDay(JSONObject row,java.time.YearMonth fallback){
+ String saved=row.optString("booking_date","");
+ if(!saved.isEmpty())try{return java.time.LocalDate.parse(saved);}catch(java.time.DateTimeException ignored){}
+ return fallback==null?null:bookingDay(row.optString("date"),fallback);
+ }
+ static void normalizeServices(JSONObject row)throws JSONException{
+ JSONArray input=row.optJSONArray("services");if(input==null)return;
+ JSONArray result=new JSONArray();
+ for(int i=0;i<input.length();i++){
+ JSONObject service=input.optJSONObject(i);
+ if(service!=null&&"Итого".equalsIgnoreCase(service.optString("title").trim())){if(!row.has("total_price"))row.put("total_price",service.opt("price"));continue;}
+ result.put(input.get(i));
+ }
+ row.put("services",result);
+ }
  static String clientChannel(JSONObject row){
  JSONArray clients=row.optJSONArray("clients");if(clients!=null&&clients.length()>1)return "";
  String channel=row.optString("conversation_id");if(channel.isEmpty()&&clients!=null&&clients.length()==1&&clients.optJSONObject(0)!=null)channel=clients.optJSONObject(0).optString("conversation_id");
@@ -52,25 +67,33 @@ final class DecemberExport {
  boolean all=from==null&&to==null;
  if(account==null||account.isEmpty())throw new IllegalStateException("Account not verified");
  if(!all&&(from==null||to==null||from.isAfter(to)))throw new IllegalArgumentException("Invalid period");
- JSONArray bookings=new JSONArray(),unclassified=new JSONArray(),clients=new JSONArray();
+ JSONArray bookings=new JSONArray(),unclassified=new JSONArray(),clients=new JSONArray(),progress=new JSONArray();
  java.util.Map<String,JSONObject> directory=new java.util.LinkedHashMap<>();
- int missing=0,pending=0,pendingContacts=0,exhaustedContacts=0;boolean contactsPaused=false;
+ int missing=0,pending=0,pendingContacts=0,exhaustedContacts=0;boolean contactsPaused=false,catalogComplete=false;
  try(SQLiteDatabase db=c.openOrCreateDatabase("surf-collection.sqlite",Context.MODE_PRIVATE,null);
  SQLiteDatabase contacts=ClientStore.open(c)){
  db.execSQL("CREATE TABLE IF NOT EXISTS bookings(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
  db.execSQL("CREATE TABLE IF NOT EXISTS tasks(account TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,revision INTEGER NOT NULL,PRIMARY KEY(account,kind,target))");
+ CollectionScheduler.createBookingProgress(db);
  // Same lock order as CollectionScheduler: catalog first, client store second.
  db.beginTransaction();try{
  contacts.beginTransaction();try{
  try(Cursor q=db.rawQuery("SELECT COUNT(*) FROM tasks WHERE account=? AND kind IN ('bookings','messages')",new String[]{account})){if(q.moveToFirst())pending=q.getInt(0);}
  try(Cursor q=contacts.rawQuery("SELECT COUNT(CASE WHEN t.attempts<3 THEN 1 END),COUNT(CASE WHEN t.attempts>=3 THEN 1 END) FROM contact_tasks t JOIN clients c ON c.account=t.account AND c.id=t.client WHERE t.account=? AND c.phone IS NULL",new String[]{account})){if(q.moveToFirst()){pendingContacts=q.getInt(0);exhaustedContacts=q.getInt(1);}}
  try(Cursor q=contacts.rawQuery("SELECT 1 FROM contact_pause WHERE account=?",new String[]{account})){contactsPaused=q.moveToFirst();}
+ try(Cursor q=db.rawQuery("SELECT target,revision,state,pages,rows_seen,reason,updated_ms FROM booking_progress WHERE account=? ORDER BY updated_ms DESC",new String[]{account})){
+ while(q.moveToNext()){
+ String scope=q.getString(0);String state=q.getString(2);
+ progress.put(new JSONObject().put("target",scope).put("revision",q.getLong(1)).put("state",state).put("pages",q.getInt(3)).put("rows_seen",q.getInt(4)).put("reason",q.getString(5)).put("updated_ms",q.getLong(6)));
+ if("complete".equals(state)&&(all?scope.isEmpty():scope.isEmpty()||scope.equals(from+"/"+to)))catalogComplete=true;
+ }}
+ try(Cursor q=db.rawQuery("SELECT 1 FROM tasks WHERE account=? AND kind='bookings' LIMIT 1",new String[]{account})){if(q.moveToFirst())catalogComplete=false;}
  try(Cursor rows=db.rawQuery("SELECT id,payload FROM bookings WHERE account=? ORDER BY id",new String[]{account})){
  while(rows.moveToNext()){
  JSONObject row=new JSONObject(rows.getString(1));
  String date=row.optString("date");
  java.time.YearMonth month=bookingMonth(date,row.optString("status"),end);
- java.time.LocalDate day=month==null?null:bookingDay(date,month);
+ java.time.LocalDate day=storedDay(row,month);
  if(!all&&day!=null&&(day.isBefore(from)||day.isAfter(to)))continue;
  String id=null,phone=null;
  try(Cursor q=contacts.rawQuery("SELECT c.id,c.name,c.phone FROM booking_clients b JOIN clients c ON c.account=b.account AND c.id=b.client WHERE b.account=? AND b.booking=?",new String[]{account,rows.getString(0)})){
@@ -79,7 +102,8 @@ final class DecemberExport {
  if(!directory.containsKey(id))directory.put(id,new JSONObject().put("client_id",id).put("name",q.isNull(1)?JSONObject.NULL:q.getString(1)).put("phone",phone==null?JSONObject.NULL:phone));
  }}
  row.put("client_id",id==null?JSONObject.NULL:id);row.remove("clients");row.remove("phone");row.remove("phone_source");
- row.put("contact_complete",phone!=null);
+ row.put("contact_complete",phone!=null);if(day!=null)row.put("booking_date",day.toString());
+ normalizeServices(row);
  if(!all&&day==null){unclassified.put(row);continue;}
  if(phone==null)missing++;bookings.put(row);
  }}
@@ -91,7 +115,7 @@ final class DecemberExport {
  }
  return new JSONObject().put("account_id",account).put("scope",all?"all_saved":"date_range")
  .put("date_from",all?JSONObject.NULL:from.toString()).put("date_to",all?JSONObject.NULL:to.toString())
- .put("complete",false).put("source","local_catalog").put("exported_at_ms",System.currentTimeMillis())
+ .put("complete",catalogComplete&&unclassified.length()==0&&missing==0).put("catalog_complete",catalogComplete&&unclassified.length()==0).put("contacts_complete",missing==0&&bookings.length()>0).put("booking_progress",progress).put("source","local_catalog").put("exported_at_ms",System.currentTimeMillis())
  .put("clients",clients).put("bookings",bookings).put("unclassified_dates",unclassified)
  .put("missing_contacts",missing).put("pending_collection_tasks",pending)
  .put("pending_contact_tasks",pendingContacts).put("exhausted_contact_tasks",exhaustedContacts).put("contact_collection_paused",contactsPaused);
