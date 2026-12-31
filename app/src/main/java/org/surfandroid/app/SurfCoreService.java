@@ -29,6 +29,7 @@ public final class SurfCoreService extends Service {
  static void unreadChanged(){}
  static void newBooking(){}
  private void collect(){
+ if(!BrowserSession.detached()||BrowserSession.busy())return;
  long now=SystemClock.elapsedRealtime();if(now<nextCollection)return;
  nextCollection=now+15000;try{collector.tick();BookingPhoneResolver.tick(this);AvailabilityCollector.tick(this);}catch(RuntimeException e){DiagnosticLog.add("WARN","Collection tick failed: "+e.getClass().getSimpleName());}
  }
@@ -41,7 +42,7 @@ public final class SurfCoreService extends Service {
  lifecycle("service.tick elapsed_gap="+(lastTick==0?0:elapsed-lastTick)+" sleep_gap="+(lastTick==0?0:Math.max(0,elapsed-lastTick-(uptime-lastUptime)))+" interactive="+pm.isInteractive()+" idle="+pm.isDeviceIdleMode()+" wake_lock="+power.held()+" detached="+BrowserSession.detached()+" pss_kb="+android.os.Debug.getPss());lastTick=elapsed;lastUptime=uptime;
  if(p.heartbeat()&&!BrowserSession.busy())monitor.probe(BrowserSession.get(SurfCoreService.this),ok->{lifecycle("webview.probe ok="+ok+" wake_lock="+power.held());power.release();BrowserSession.health=ok?"JS OK":"JS timeout/error";notifyState();});
  collect();
- h.postDelayed(this,p.interval()*1000L);
+ h.postDelayed(this,Math.min(5000L,p.interval()*1000L));
  }};
  @Override public void onCreate(){super.onCreate();ResearchLog.init(this);lifecycle("service.create");previousExit();try(ActionQueue q=new ActionQueue(this)){q.recoverInterrupted();}collector=new CollectionExecutor(this);sync=configuredSync();eventSink=new VerifiedEventSink(this);ObservedEvent.setSink(eventSink);power=new PowerPolicyManager(this);getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("surf_core","Surf background",NotificationManager.IMPORTANCE_LOW));}
  private Notification notification(){
