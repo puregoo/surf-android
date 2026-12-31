@@ -12,8 +12,9 @@ final class CollectionExecutor {
  if(account==null){resolver.tick();return;}
  CollectionScheduler.Task task;
  CollectionScheduler q=new CollectionScheduler(context);
- try{task=q.next(account);}finally{q.close();}
+ try{task=q.next(account);if(task!=null)q.defer(task,System.currentTimeMillis()+60000L);}finally{q.close();}
  if(task==null)return;
+ DiagnosticLog.add("CORE","Collection dispatch: "+task.kind);
  if("bookings".equals(task.kind)){BookingCollection.start(context,task);return;}
  if("messages".equals(task.kind)){startMessages(task);return;}
  if("dialogs".equals(task.kind)){
@@ -61,6 +62,6 @@ final class CollectionExecutor {
  static void observedDialogs(Context c,JSONArray rows)throws JSONException{
  String account=ObservedEvent.verifiedAccount();if(account==null)return;
  CollectionScheduler q=new CollectionScheduler(c);
- try{CollectionScheduler.Task task=q.next(account);if(task!=null&&"dialogs".equals(task.kind))q.commitDialogs(task,DialogCollector.recent(rows));}finally{q.close();}
+ try{CollectionScheduler.Task task=q.pendingDialogs(account);if(task!=null)q.commitDialogs(task,DialogCollector.recent(rows));}finally{q.close();}
  }
 }
