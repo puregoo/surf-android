@@ -27,6 +27,15 @@ public class ContactLookupTest {
  assertFalse(ClientStore.needsContact(c,task));
  ClientStore.queueContact(c,a,"102");assertNull(ClientStore.claimContact(c,a,now+120000));
  }
+ @Test public void invalidRequestDoesNotExhaustContact()throws Exception{
+ Context c=context();String a=account();long now=System.currentTimeMillis();
+ ClientStore.observe(c,a,booking("601","u2i-contract",null));ClientStore.queueContact(c,a,"601");
+ ClientStore.ContactTask task=ClientStore.claimContact(c,a,now);assertNotNull(task);
+ BookingPhoneResolver.applyResult(c,task,new JSONObject().put("kind","unavailable").put("http",400));
+ assertNull(ClientStore.claimContact(c,a,now+120000));
+ ClientStore.resumeContacts(c,a);
+ ClientStore.ContactTask retry=ClientStore.claimContact(c,a,now+120000);assertNotNull(retry);assertEquals(2,retry.attempts);
+ }
  @Test public void alreadyKnownPhoneNeverCreatesRequest()throws Exception{
  Context c=context();String a=account();
  ClientStore.observe(c,a,booking("201","u2i-known","+79000000002"));

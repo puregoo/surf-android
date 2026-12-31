@@ -77,6 +77,9 @@ final class BookingPhoneResolver {
  String reason="blocked".equals(kind)?"access_"+result.optInt("http",0):"unexpected_response";
  ClientStore.pauseContacts(c,task.account,reason);DiagnosticLog.add("WARN","Contact lookup paused: "+reason);return;
  }
+ if("unavailable".equals(kind)&&result.optInt("http",0)==400){
+ ClientStore.pauseContacts(c,task.account,"invalid_request_contract");DiagnosticLog.add("WARN","Contact lookup paused: HTTP 400 request contract");return;
+ }
  if("unavailable".equals(kind)){
  ClientStore.finishWithoutPhone(c,task);DiagnosticLog.add("CORE","Contact unavailable: HTTP "+result.optInt("http",0));return;
  }

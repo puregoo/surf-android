@@ -40,7 +40,7 @@ final class BookingCollection {
    "const last=cards[cards.length-1];last.scrollIntoView({block:'end',inline:'nearest',behavior:'auto'});"+
    "let box=last.parentElement;while(box&&box!==document.body){const style=getComputedStyle(box);if(/auto|scroll/.test(style.overflowY)&&box.scrollHeight>box.clientHeight+1)break;box=box.parentElement;}"+
    "if(box&&box!==document.body)box.scrollTop=box.scrollHeight;else window.scrollTo(0,document.documentElement.scrollHeight);"+
-   "if(!await until(()=>window[key]&&(window[key].pages!==p.pages||window[key].state!=='more'),8000))return {reason:'no_continuation_observed'};"+
+   "if(!await until(()=>window[key]&&(window[key].pages!==p.pages||window[key].state!=='more'),20000))return {reason:'no_continuation_observed'};"+
    "}return {reason:'traversal_limit'}})()";
  }
 
@@ -142,8 +142,8 @@ final class BookingCollection {
      q.finishBookings(run.task,run.pages,run.ids.size());trace("finished pages="+run.pages+" unique_rows="+run.ids.size());
     }else{
      q.bookingProgress(run.task,"partial",run.pages,run.ids.size(),reason);
-     // A failed contract or unobserved continuation is not retried automatically.
-     q.defer(run.task,"scenario_interrupted".equals(reason)||"initial_not_observed".equals(reason)?System.currentTimeMillis()+300000L:Long.MAX_VALUE);
+     // Retry observation timeouts conservatively; keep contract failures paused.
+     q.defer(run.task,("scenario_interrupted".equals(reason)||"initial_not_observed".equals(reason))?System.currentTimeMillis()+300000L:"no_continuation_observed".equals(reason)?System.currentTimeMillis()+3600000L:Long.MAX_VALUE);
      trace("incomplete reason="+reason+" pages="+run.pages);
      DiagnosticLog.add("WARN","Booking collection incomplete: "+reason);
     }
