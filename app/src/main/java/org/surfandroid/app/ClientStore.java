@@ -17,6 +17,9 @@ final class ClientStore {
  static String phone(Context c,String account,String booking){
  try(SQLiteDatabase db=open(c)){return one(db,"SELECT c.phone FROM clients c JOIN booking_clients b ON c.account=b.account AND c.id=b.client WHERE b.account=? AND b.booking=?",account,booking);}
  }
+ static boolean contactsPaused(Context c,String account){
+ try(SQLiteDatabase db=open(c)){return one(db,"SELECT reason FROM contact_pause WHERE account=?",account)!=null;}
+ }
  static String clientId(Context c,String account,String booking){
  try(SQLiteDatabase db=open(c)){return one(db,"SELECT client FROM booking_clients WHERE account=? AND booking=?",account,booking);}
  }

@@ -74,6 +74,12 @@ public class CollectionRegressionTest {
  assertEquals("850",row.getString("total_price"));
  assertEquals(3,row.getJSONArray("priceListValues").length());
  }
+ @Test public void listPhoneUsesNativeActionAndBookingIdentity(){
+ String js=BookingCollection.traversalScript("__surf_catalog_0123456789abcdef0123456789abcdef");
+ assertTrue(js.contains("Показать номер"));assertTrue(js.contains("Показать телефон"));
+ assertTrue(js.contains("missingPhones"));assertTrue(js.contains("phonePaused"));
+ assertTrue(js.contains("/service/booking/"));assertFalse(js.contains("getPhoneNumber"));
+ }
  @Test public void traversalUsesVisibleListWithoutSynthesizingRequests(){
  String signal="__surf_catalog_0123456789abcdef0123456789abcdef";
  String js=BookingCollection.traversalScript(signal);

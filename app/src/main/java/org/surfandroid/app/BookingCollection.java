@@ -12,7 +12,7 @@ final class BookingCollection {
  private static final class Run {
   final CollectionScheduler.Task task;
   final String signal="__surf_catalog_"+UUID.randomUUID().toString().replace("-","");
-  final Set<String> ids=new HashSet<>(),cursors=new HashSet<>();
+  final Set<String> ids=new HashSet<>(),cursors=new HashSet<>(),missingPhones=new HashSet<>();
   final YearMonth reference=YearMonth.now(ZoneId.of("Europe/Moscow"));
   String document,failure="";
   long generation;
@@ -33,7 +33,8 @@ final class BookingCollection {
    "if(location.origin!=='https://www.avito.ru'||location.pathname!=='/service/bookings')return {reason:'wrong_page'};"+
    "if(!await until(()=>window[key],20000))return {reason:'initial_not_observed'};"+
    "const deadline=Date.now()+80000;"+
-   "for(let i=0;i<100&&Date.now()<deadline;i++){const p=window[key];if(p.state==='complete'||p.state==='failed')return {reason:p.state};"+
+   "const attempted=new Set();const reveal=async()=>{const p=window[key];if(!p||p.phonePaused)return;for(const id of (p.missingPhones||[])){if(Date.now()>=deadline||window[key]?.phonePaused||attempted.has(id))continue;const card=[...document.querySelectorAll('[data-marker=\\\"card-cell\\\"]')].filter(n=>n.getClientRects().length&&[...n.querySelectorAll('a[href]')].some(a=>{try{const u=new URL(a.href,location.href);return u.origin===location.origin&&u.pathname==='/service/booking/'+id}catch(e){return false}}));if(card.length!==1)continue;const links=[...card[0].querySelectorAll('a,button,[role=button]')].filter(e=>e.getClientRects().length&&!e.disabled&&e.getAttribute('aria-disabled')!=='true'&&/^(Показать номер|Показать телефон)$/i.test(e.textContent.trim()));if(links.length!==1)continue;attempted.add(id);links[0].click();await until(()=>window[key]?.phonePaused||!(window[key]?.missingPhones||[]).includes(id)||!links[0].isConnected||! /^(Показать номер|Показать телефон)$/i.test(links[0].textContent.trim()),Math.min(800,Math.max(0,deadline-Date.now())));}};"+
+   "for(let i=0;i<100&&Date.now()<deadline;i++){await reveal();const p=window[key];if(p.state==='complete'||p.state==='failed')return {reason:p.state};"+
    "if(p.state!=='more')return {reason:'invalid_state'};"+
    "const cards=[...document.querySelectorAll('[data-marker=\\\"card-cell\\\"]')].filter(n=>n.getClientRects().length>0);"+
    "if(!cards.length)return {reason:'list_not_visible'};"+
@@ -65,9 +66,23 @@ final class BookingCollection {
  private static void publish(WebView v,Run run){
   if(!BrowserSession.isCurrentScenario(v,URL))return;
   String state=!run.failure.isEmpty()?"failed":run.terminal?"complete":"more";
-  v.evaluateJavascript("window["+JSONObject.quote(run.signal)+"]={state:"+JSONObject.quote(state)+",pages:"+run.pages+"}",null);
+  boolean paused=ClientStore.contactsPaused(v.getContext(),run.task.account);
+  v.evaluateJavascript("window["+JSONObject.quote(run.signal)+"]={state:"+JSONObject.quote(state)+",pages:"+run.pages+",phonePaused:"+paused+",missingPhones:"+new JSONArray(run.missingPhones)+"}",null);
  }
 
+ static void acceptObservedPhone(WebView v,String document,JSONObject data){
+  Run run=active;
+  if(run==null||!BrowserSession.isCurrentScenario(v,URL)||!run.task.account.equals(ObservedEvent.verifiedAccount())||!Objects.equals(run.document,document)||run.generation!=ObservedEvent.generation())return;
+  int status=data.optInt("status",0);
+  if(status==401||status==403||status==429){ClientStore.pauseContacts(v.getContext(),run.task.account,"access_"+status);publish(v,run);return;}
+  if(status!=200||ClientStore.contactsPaused(v.getContext(),run.task.account))return;
+  JSONObject body=data.optJSONObject("body"),success=body==null?null:body.optJSONObject("success"),content=success==null?null:success.optJSONObject("content");
+  if(content==null)return;
+  String id=content.optString("orderId"),phone=BookingPhoneResolver.normalize(content.optString("phone"));
+  if(!run.missingPhones.contains(id)||phone==null)return;
+  ClientStore.savePhone(v.getContext(),run.task.account,id,phone);
+  if(phone.equals(ClientStore.phone(v.getContext(),run.task.account,id))){run.missingPhones.remove(id);trace("phone.saved source=list");publish(v,run);}
+ }
  static void acceptObservedPage(WebView v,String document,JSONObject data){
   Run run=active;
   if(run==null||!run.failure.isEmpty()||run.terminal)return;
@@ -115,6 +130,7 @@ final class BookingCollection {
   CollectionScheduler q=new CollectionScheduler(c);
   try{
    q.saveBookings(run.task,selected,false);
+   for(int i=0;i<selected.length();i++){String id=selected.getJSONObject(i).getString("id");if(ClientStore.phone(c,run.task.account,id)==null)run.missingPhones.add(id);else run.missingPhones.remove(id);}
    if(links.length()==1)run.cursors.add(links.getString(0));
    run.pages++;
    run.terminal=links.length()==0;
