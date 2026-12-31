@@ -58,14 +58,44 @@ final class CollectionScheduler {
  zip.closeEntry();q.db.setTransactionSuccessful();
  }finally{q.db.endTransaction();}}finally{q.close();}
  }
+ // Local catalog and pending synchronization share a single transaction.
+ static void createBookingSync(SQLiteDatabase db){
+ db.execSQL("CREATE TABLE IF NOT EXISTS booking_sync_pending(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
+ }
+ synchronized int flushBookingSync(String account,int limit){
+ if(account==null||limit<1||limit>50)return 0;
+ createBookingSync(db);
+ java.util.List<String[]> batch=new java.util.ArrayList<>();
+ try(Cursor cur=db.rawQuery("SELECT id,payload FROM booking_sync_pending WHERE account=? ORDER BY rowid LIMIT ?",new String[]{account,Integer.toString(limit)})){
+ while(cur.moveToNext())batch.add(new String[]{cur.getString(0),cur.getString(1)});
+ }
+ if(batch.isEmpty())return 0;
+ int sent=0;
+ try(VerifiedEventSink sink=new VerifiedEventSink(context)){
+ for(String[] entry:batch){
+ org.json.JSONObject event=new org.json.JSONObject(entry[1]);
+ String fingerprint=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(entry[1].getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
+ sink.submit(account,fingerprint,event);
+ db.execSQL("DELETE FROM booking_sync_pending WHERE account=? AND id=? AND payload=?",new Object[]{account,entry[0],entry[1]});
+ sent++;
+ }
+ }catch(Exception e){ResearchLog.add("LIFECYCLE","booking.outbox.pending "+e.getClass().getSimpleName());}
+ return sent;
+ }
  private boolean knownPhone(String account,org.json.JSONObject row){return ClientStore.phone(context,account,row.optString("id"))!=null;}
  synchronized void saveBookings(Task task,org.json.JSONArray rows,boolean completePage)throws org.json.JSONException{
  db.execSQL("CREATE TABLE IF NOT EXISTS bookings(account TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,id))");
+ createBookingSync(db);
  java.util.Set<String> contactCandidates=new java.util.LinkedHashSet<>();
  db.beginTransaction();try{
  for(int i=0;i<rows.length();i++){
  org.json.JSONObject row=rows.getJSONObject(i);
  String id=row.getString("id"),channel=DecemberExport.clientChannel(row);
+ if(!id.matches("[0-9]{1,32}"))throw new org.json.JSONException("Invalid booking ID");
+ if(row.has("account_id")&&!task.account.equals(row.optString("account_id")))throw new org.json.JSONException("Booking account mismatch");
+ row.put("account_id",task.account);
+ org.json.JSONObject event=new org.json.JSONObject(row.toString());
+ db.execSQL("INSERT OR REPLACE INTO booking_sync_pending VALUES(?,?,?)",new Object[]{task.account,id,event.toString()});
  org.json.JSONArray people=row.optJSONArray("clients");
  String client=ClientStore.observe(context,task.account,row);
  if(client!=null){row.put("client_id",client);if(people==null||people.length()<=1)contactCandidates.add(id);}
