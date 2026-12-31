@@ -3,7 +3,6 @@ import android.content.Context;
 import org.json.*;
 final class BookingCollection {
  private static CollectionScheduler.Task active;
- private static long retryAt;
  private static final java.util.ArrayDeque<String> pages=new java.util.ArrayDeque<>();
  private static final java.util.HashSet<String> seen=new java.util.HashSet<>();
  private static boolean failed,received,initialResponse;
@@ -16,9 +15,9 @@ final class BookingCollection {
  new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings",js,value->{try{Object decoded=new JSONTokener(new JSONArray(value).getString(0)).nextValue();if(!(decoded instanceof JSONObject))throw new JSONException("Invalid page");accept(c,(JSONObject)decoded); }catch(Exception e){failed=true;DiagnosticLog.add("WARN","Booking pagination stopped");}finish(c);})){active=null;}});
  }
  static void start(Context c,CollectionScheduler.Task task){
- if(active!=null||android.os.SystemClock.elapsedRealtime()<retryAt)return;
- active=task;pages.clear();seen.clear();failed=false;received=false;initialResponse=true;retryAt=android.os.SystemClock.elapsedRealtime()+60000;
- if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings","(async()=>{await new Promise(r=>setTimeout(r,5000));return document.readyState})()",v->{finish(c);}))active=null;
+ if(active!=null)return;
+ active=task;pages.clear();seen.clear();failed=false;received=false;initialResponse=true;
+ if(!BrowserSession.executeLocal(c,"https://www.avito.ru/service/bookings","(async()=>{await new Promise(r=>setTimeout(r,5000));return document.readyState})()",v->{if(v==null)failed=true;finish(c);}))active=null;
  }
  static void acceptInitial(Context c,JSONObject payload)throws Exception{
  if(!initialResponse||received||active==null)return;
@@ -28,7 +27,7 @@ final class BookingCollection {
  CollectionScheduler.Task task=active;
  if(task==null||!task.account.equals(ObservedEvent.verifiedAccount()))return;
  JSONObject parsed=BookingParser.parse(payload);
- if(parsed.getInt("rejected")!=0){failed=true;return;}
+ if(parsed.getInt("rejected")!=0){DiagnosticLog.add("WARN","Booking page validation rejected "+parsed.getInt("rejected")+" entries");failed=true;return;}
  JSONArray links=parsed.getJSONArray("next_pages");for(int i=0;i<links.length();i++){String link=links.getString(i);if(!link.startsWith("/api/2/serviceBooking/orders?")||link.length()>2048||link.contains("#")){failed=true;continue;}if(seen.add(link)){if(seen.size()>100){failed=true;break;}pages.add(link);}}
  JSONArray rows=parsed.getJSONArray("rows");
  if(!task.target.isEmpty()){
