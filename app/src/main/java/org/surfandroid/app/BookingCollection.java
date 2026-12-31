@@ -31,7 +31,7 @@ final class BookingCollection {
   return "(async()=>{const key="+JSONObject.quote(signal)+";const sleep=ms=>new Promise(r=>setTimeout(r,ms));"+
    "const until=async(test,ms)=>{const end=Date.now()+ms;while(Date.now()<end){if(test())return true;await sleep(250)}return !!test()};"+
    "if(location.origin!=='https://www.avito.ru'||location.pathname!=='/service/bookings')return {reason:'wrong_page'};"+
-   "if(!await until(()=>window[key],12000))return {reason:'initial_not_observed'};"+
+   "if(!await until(()=>window[key],20000))return {reason:'initial_not_observed'};"+
    "const deadline=Date.now()+80000;"+
    "for(let i=0;i<100&&Date.now()<deadline;i++){const p=window[key];if(p.state==='complete'||p.state==='failed')return {reason:p.state};"+
    "if(p.state!=='more')return {reason:'invalid_state'};"+
@@ -57,6 +57,11 @@ final class BookingCollection {
   }catch(RuntimeException e){run.failure="start_failed";finish(c,run,null);}
  }
 
+ // Re-publish persisted state after the document is ready, including early responses.
+ static void documentReady(WebView v){
+ Run run=active;
+ if(run!=null&&(run.pages>0||!run.failure.isEmpty()))publish(v,run);
+ }
  private static void publish(WebView v,Run run){
   if(!BrowserSession.isCurrentScenario(v,URL))return;
   String state=!run.failure.isEmpty()?"failed":run.terminal?"complete":"more";
@@ -65,7 +70,8 @@ final class BookingCollection {
 
  static void acceptObservedPage(WebView v,String document,JSONObject data){
   Run run=active;
-  if(run==null||!run.failure.isEmpty()||run.terminal||!BrowserSession.isCurrentScenario(v,URL))return;
+  if(run==null||!run.failure.isEmpty()||run.terminal)return;
+ if(!BrowserSession.isCurrentScenario(v,URL)){trace("response_ignored scenario_mismatch");return;}
   if(!run.task.account.equals(ObservedEvent.verifiedAccount())){run.failure="account_changed";publish(v,run);return;}
   if(document==null||document.isEmpty())return;
   JSONArray query=data.optJSONArray("query");
