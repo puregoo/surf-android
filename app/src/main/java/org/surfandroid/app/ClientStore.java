@@ -44,6 +44,14 @@ final class ClientStore {
  db.setTransactionSuccessful();
  }finally{db.endTransaction();}}
  }
+ static String observeDialog(Context c,String account,JSONObject row){
+ String channel=row.optString("id");if(account==null||!channel.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}"))return null;
+ try(SQLiteDatabase db=open(c)){db.beginTransaction();try{
+ String id=one(db,"SELECT client FROM client_dialogs WHERE account=? AND channel=?",account,channel);
+ if(id==null){id=java.util.UUID.randomUUID().toString();db.execSQL("INSERT INTO clients(account,id,name) VALUES(?,?,?)",new Object[]{account,id,row.optString("participant_name")});db.execSQL("INSERT INTO client_dialogs VALUES(?,?,?)",new Object[]{account,channel,id});}
+ db.setTransactionSuccessful();return id;
+ }finally{db.endTransaction();}}
+ }
  static void saveDialogPhone(Context c,String account,String channel,String raw){
  String booking;try(SQLiteDatabase db=open(c)){booking=one(db,"SELECT b.booking FROM booking_clients b JOIN client_dialogs d ON b.account=d.account AND b.client=d.client WHERE d.account=? AND d.channel=? LIMIT 1",account,channel);}
  if(booking!=null)savePhone(c,account,booking,raw);

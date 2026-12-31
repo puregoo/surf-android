@@ -9,6 +9,7 @@ final class CollectionScheduler {
  CollectionScheduler(Context c){context=c.getApplicationContext();db=c.openOrCreateDatabase("surf-collection.sqlite",Context.MODE_PRIVATE,null);db.execSQL("CREATE TABLE IF NOT EXISTS tasks(account TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY(account,kind,target))");db.execSQL("CREATE TABLE IF NOT EXISTS messages(account TEXT NOT NULL, channel TEXT NOT NULL, message_id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(account,channel,message_id))");db.execSQL("CREATE TABLE IF NOT EXISTS checkpoints(account TEXT NOT NULL, channel TEXT NOT NULL, message_id TEXT NOT NULL, PRIMARY KEY(account,channel))");db.execSQL("CREATE TABLE IF NOT EXISTS counters(account TEXT NOT NULL, source TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY(account,source))");}
  synchronized void enqueue(String account,String kind,String target){db.execSQL("INSERT OR IGNORE INTO tasks VALUES(?,?,?,0)",new Object[]{account,kind,target});db.execSQL("UPDATE tasks SET revision=revision+1 WHERE account=? AND kind=? AND target=?",new Object[]{account,kind,target});}
  static void createDetailSchema(SQLiteDatabase db){
+ db.execSQL("CREATE TABLE IF NOT EXISTS dialogs(account TEXT NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(account,channel))");
  db.execSQL("CREATE TABLE IF NOT EXISTS booking_details(account TEXT NOT NULL,booking TEXT NOT NULL,payload TEXT NOT NULL,observed_ms INTEGER NOT NULL,PRIMARY KEY(account,booking))");
  db.execSQL("CREATE TABLE IF NOT EXISTS message_history(account TEXT NOT NULL,channel TEXT NOT NULL,completed_ms INTEGER NOT NULL,PRIMARY KEY(account,channel))");
  }
@@ -127,14 +128,25 @@ final class CollectionScheduler {
  db.execSQL("INSERT OR REPLACE INTO checkpoints VALUES(?,?,?)",new Object[]{task.account,task.target,head});markHistory(task);String phone=DecemberExport.dialogPhone(db,task.account,task.target);if(phone!=null)ClientStore.saveDialogPhone(context,task.account,task.target,phone);complete(task);db.setTransactionSuccessful();
  }finally{db.endTransaction();}
  }
- synchronized void commitDialogs(Task task,org.json.JSONArray rows)throws org.json.JSONException{
- db.beginTransaction();try{for(int i=0;i<rows.length();i++){org.json.JSONObject row=rows.getJSONObject(i);String channel=row.getString("id"),head=row.optString("last_message_id","");if(!head.isEmpty()&&!row.isNull("last_message_id")&&!head.equals(checkpoint(task.account,channel)))enqueue(task.account,"messages",channel);}complete(task);db.setTransactionSuccessful();}finally{db.endTransaction();}
+ synchronized void saveDialogs(String account,JSONArray rows)throws JSONException{
+ createDetailSchema(db);db.beginTransaction();try{
+ for(int i=0;i<rows.length();i++){
+ JSONObject row=rows.getJSONObject(i);String channel=row.getString("id");
+ if(!channel.matches("(u2i|u2u)-[A-Za-z0-9_~-]{1,128}"))throw new JSONException("Invalid channel");
+ ClientStore.observeDialog(context,account,row);
+ db.execSQL("INSERT OR REPLACE INTO dialogs VALUES(?,?,?)",new Object[]{account,channel,row.toString()});
+ String head=row.optString("last_message_id","");
+ if(!head.isEmpty()&&!head.equals(checkpoint(account,channel)))enqueueOnce(account,"messages",channel);
+ else ensureMessages(account,channel);
  }
+ db.setTransactionSuccessful();}finally{db.endTransaction();}
+ }
+ synchronized void commitDialogs(Task task,JSONArray rows)throws JSONException{saveDialogs(task.account,rows);complete(task);}
  static void export(Context c,java.util.zip.ZipOutputStream zip)throws java.io.IOException{
  CollectionScheduler q=new CollectionScheduler(c);
  try{q.dispatchSchema();createBookingProgress(q.db);createDetailSchema(q.db);q.db.beginTransaction();try{
  zip.putNextEntry(new java.util.zip.ZipEntry("collection.jsonl"));
- for(String table:new String[]{"tasks","messages","checkpoints","counters","task_dispatch","booking_progress","booking_details","message_history"})try(Cursor cur=q.db.rawQuery("SELECT * FROM "+table+" ORDER BY rowid",null)){while(cur.moveToNext()){org.json.JSONObject row=new org.json.JSONObject();try{row.put("table",table);for(int i=0;i<cur.getColumnCount();i++)row.put(cur.getColumnName(i),cur.getType(i)==Cursor.FIELD_TYPE_INTEGER?cur.getLong(i):cur.getString(i));}catch(org.json.JSONException e){throw new java.io.IOException(e);}zip.write((row.toString()+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
+ for(String table:new String[]{"tasks","messages","checkpoints","counters","task_dispatch","booking_progress","booking_details","message_history","dialogs"})try(Cursor cur=q.db.rawQuery("SELECT * FROM "+table+" ORDER BY rowid",null)){while(cur.moveToNext()){org.json.JSONObject row=new org.json.JSONObject();try{row.put("table",table);for(int i=0;i<cur.getColumnCount();i++)row.put(cur.getColumnName(i),cur.getType(i)==Cursor.FIELD_TYPE_INTEGER?cur.getLong(i):cur.getString(i));}catch(org.json.JSONException e){throw new java.io.IOException(e);}zip.write((row.toString()+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
  zip.closeEntry();q.db.setTransactionSuccessful();
  }finally{q.db.endTransaction();}}finally{q.close();}
  }

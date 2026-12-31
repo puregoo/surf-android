@@ -64,6 +64,6 @@ final class CollectionExecutor {
  static void observedDialogs(Context c,JSONArray rows)throws JSONException{
  String account=ObservedEvent.verifiedAccount();if(account==null)return;
  CollectionScheduler q=new CollectionScheduler(c);
- try{CollectionScheduler.Task task=q.pendingDialogs(account);if(task!=null)q.commitDialogs(task,DialogCollector.recent(rows));}finally{q.close();}
+ try{CollectionScheduler.Task task=q.pendingDialogs(account);if(task!=null)q.commitDialogs(task,rows);else q.saveDialogs(account,rows);}finally{q.close();}
  }
 }

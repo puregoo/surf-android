@@ -10,6 +10,12 @@ public class ClientStoreTest {
  if(phone!=null)contact.put("phone",phone);
  return new JSONObject().put("id",id).put("clients",new JSONArray().put(contact));
  }
+ @Test public void standaloneDialogLinksToLaterBooking()throws Exception{
+ Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+ String account=java.util.UUID.randomUUID().toString();
+ String id=ClientStore.observeDialog(c,account,new JSONObject().put("id","u2i-standalone").put("participant_name","Fixture"));
+ assertNotNull(id);assertEquals(id,ClientStore.observe(c,account,booking("987","u2i-standalone",null)));
+ }
  @Test public void sharedContactAndAccountIsolation()throws Exception{
  Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
  String account=java.util.UUID.randomUUID().toString(),other=java.util.UUID.randomUUID().toString();

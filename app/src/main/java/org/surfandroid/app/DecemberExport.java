@@ -119,6 +119,9 @@ final class DecemberExport {
  if(channel.isEmpty())missingDialogs++;else{channels.add(channel);row.put("conversation_url","https://www.avito.ru/profile/messenger/channel/"+channel);}
  if(phone==null)missing++;bookings.put(row);
  }}
+ if(all){
+ try(Cursor q=db.rawQuery("SELECT channel FROM dialogs WHERE account=? UNION SELECT channel FROM messages WHERE account=?",new String[]{account,account})){while(q.moveToNext())channels.add(q.getString(0));}
+ }
  for(String channel:channels){
  boolean history;
  try(Cursor q=db.rawQuery("SELECT 1 FROM message_history WHERE account=? AND channel=? UNION SELECT 1 FROM checkpoints WHERE account=? AND channel=?",new String[]{account,channel,account,channel})){history=q.moveToFirst();}
@@ -126,7 +129,10 @@ final class DecemberExport {
  if(!history)incompleteHistories++;
  int count=0;
  try(Cursor q=db.rawQuery("SELECT payload FROM messages WHERE account=? AND channel=? ORDER BY rowid",new String[]{account,channel})){while(q.moveToNext()){messages.put(new JSONObject(q.getString(0)));count++;}}
- dialogs.put(new JSONObject().put("conversation_id",channel).put("url","https://www.avito.ru/profile/messenger/channel/"+channel).put("messages_complete",history).put("message_count",count));
+ JSONObject dialog=new JSONObject();
+ try(Cursor q=db.rawQuery("SELECT payload FROM dialogs WHERE account=? AND channel=?",new String[]{account,channel})){if(q.moveToFirst())dialog=new JSONObject(q.getString(0));}
+ try(Cursor q=contacts.rawQuery("SELECT c.id,c.name,c.phone FROM client_dialogs d JOIN clients c ON c.account=d.account AND c.id=d.client WHERE d.account=? AND d.channel=?",new String[]{account,channel})){if(q.moveToFirst()){String id=q.getString(0);dialog.put("client_id",id);if(!directory.containsKey(id))directory.put(id,new JSONObject().put("client_id",id).put("name",q.isNull(1)?JSONObject.NULL:q.getString(1)).put("phone",q.isNull(2)?JSONObject.NULL:q.getString(2)));}}
+ dialogs.put(dialog.put("conversation_id",channel).put("url","https://www.avito.ru/profile/messenger/channel/"+channel).put("messages_complete",history).put("message_count",count));
  }
  for(JSONObject client:directory.values())clients.put(client);
  contacts.setTransactionSuccessful();
