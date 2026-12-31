@@ -30,7 +30,7 @@ public final class SurfCoreService extends Service {
  static void newBooking(){}
  private void collect(){
  long now=SystemClock.elapsedRealtime();if(now<nextCollection)return;
- nextCollection=now+15000;collector.tick();BookingPhoneResolver.tick(this);AvailabilityCollector.tick(this);
+ nextCollection=now+15000;try{collector.tick();BookingPhoneResolver.tick(this);AvailabilityCollector.tick(this);}catch(RuntimeException e){DiagnosticLog.add("WARN","Collection tick failed: "+e.getClass().getSimpleName());}
  }
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
