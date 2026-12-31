@@ -34,13 +34,22 @@ public final class BrowserSession {
  return executeScenario(c,url,java.util.Collections.singletonList(js),output);
  }
  static boolean executeScenario(Context c,String url,java.util.List<String> steps,ValueCallback<String> output){
+ return executeScenario(c,url,steps,scenarioTimeoutMs,output);
+ }
+ static boolean executeLocal(Context c,String url,String js,long timeoutMs,ValueCallback<String> output){
+ return executeScenario(c,url,java.util.Collections.singletonList(js),timeoutMs,output);
+ }
+ static boolean isCurrentScenario(WebView v,String url){
+ return v==web&&taskDone!=null&&!restoring&&url.equals(taskUrl)&&url.equals(v.getUrl());
+ }
+ private static boolean executeScenario(Context c,String url,java.util.List<String> steps,long timeoutMs,ValueCallback<String> output){
  if(url==null||steps==null||steps.isEmpty()||steps.size()>32||output==null)return false;
  java.util.List<String> copy=new java.util.ArrayList<>(steps);
  for(String js:copy)if(js==null||js.length()>65536)return false;
  Uri uri=Uri.parse(url);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return false;
  Context context=c.getApplicationContext();
  return tasks.submit(done->{WebView v=get(context);restoreUrl=v.getUrl();if(restoreUrl==null||!platform.allowsNavigation(Uri.parse(restoreUrl)))restoreUrl=HOME;
- scrollX=v.getScrollX();scrollY=v.getScrollY();observer.stop();DiagnosticLog.add("CORE","Scenario started");taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,scenarioTimeoutMs);v.loadUrl(url);});
+ scrollX=v.getScrollX();scrollY=v.getScrollY();observer.stop();DiagnosticLog.add("CORE","Scenario started");taskUrl=url;scripts=copy;step=0;results=new org.json.JSONArray();callback=output;taskDone=done;restoring=false;executing=false;generation++;handler.postDelayed(timeout,Math.max(1000L,Math.min(120000L,timeoutMs)));v.onResume();v.loadUrl(url);});
  }
  private static void restore(String value){
  if(taskDone==null||restoring)return;
