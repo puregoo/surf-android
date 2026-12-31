@@ -26,8 +26,19 @@ public final class SurfCoreService extends Service {
  }
  private final Runnable collectionPump=new Runnable(){public void run(){
  if(!running)return;
- collect();h.postDelayed(this,5000L);
+ try{collect();reportQueue();}finally{if(running)h.postDelayed(this,5000L);}
  }};
+ private String queueStatus="",lastQueueAccount="";
+ private void reportQueue(){
+ String account=ObservedEvent.verifiedAccount();
+ if(account==null){queueStatus="Аккаунт не подтверждён";lastQueueAccount="";return;}
+ try{
+ String status=CollectionQueueStatus.read(this,account);
+ if(!status.equals(queueStatus)||!account.equals(lastQueueAccount)){
+ queueStatus=status;lastQueueAccount=account;DiagnosticLog.add("CORE",status);ResearchLog.add("LIFECYCLE",status);notifyState();
+ }
+ }catch(Exception e){ResearchLog.add("LIFECYCLE","queue.status.failed "+e.getClass().getSimpleName());}
+ }
  private long nextCollection,lastTick,lastUptime;
  private void lifecycle(String detail){ResearchLog.add("LIFECYCLE",detail);}
  @Override public void onTrimMemory(int level){super.onTrimMemory(level);lifecycle("service.trim_memory level="+level);}
@@ -62,7 +73,7 @@ public final class SurfCoreService extends Service {
  private Notification notification(){
  PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,SurfCoreService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
- return new Notification.Builder(this,"surf_core").setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Surf Android — active").setContentText(BrowserSession.health).setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null,"Passive",stop).build()).build();
+ return new Notification.Builder(this,"surf_core").setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Surf Android — active").setContentText(queueStatus.isEmpty()?BrowserSession.health:queueStatus).setStyle(new Notification.BigTextStyle().bigText(queueStatus.isEmpty()?BrowserSession.health:queueStatus)).setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null,"Passive",stop).build()).build();
  }
  private void notifyState(){if(running)getSystemService(NotificationManager.class).notify(1,notification());}
  @Override public int onStartCommand(Intent intent,int flags,int id){
