@@ -63,12 +63,33 @@ public class CollectionRegressionTest {
  assertEquals("850",row.getString("total_price"));
  assertEquals(3,row.getJSONArray("priceListValues").length());
  }
- @Test public void paginationPreservesCursorAndUsesPost(){
- String link="/api/2/serviceBooking/orders?page=inactive+1798429500";
- String js=BookingCollection.pageScript(link);
- assertTrue(js.contains(org.json.JSONObject.quote(link)));
- assertTrue(js.contains("method:'POST'"));
- assertTrue(js.contains("redirect:'error'"));
- try{BookingCollection.pageScript("https://example.org/api/2/serviceBooking/orders?page=1");fail("External URL accepted");}catch(IllegalArgumentException expected){}
+ @Test public void traversalUsesVisibleListWithoutSynthesizingRequests(){
+ String signal="__surf_catalog_0123456789abcdef0123456789abcdef";
+ String js=BookingCollection.traversalScript(signal);
+ assertTrue(js.contains("card-cell"));
+ assertTrue(js.contains("scrollIntoView"));
+ assertTrue(js.contains("no_continuation_observed"));
+ assertFalse(js.contains("fetch("));
+ assertFalse(js.contains("XMLHttpRequest"));
+ try{BookingCollection.traversalScript("bad");fail("Invalid signal accepted");}catch(IllegalArgumentException expected){}
+ }
+ @Test public void failedOldBookingDoesNotStarveOtherDueTask(){
+ Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+ String account=java.util.UUID.randomUUID().toString();
+ CollectionScheduler q=new CollectionScheduler(c);
+ try{
+ q.enqueue(account,"bookings","2026-12-29/2026-12-31");
+ CollectionScheduler.Task old=q.next(account,1000L);q.defer(old,61000L);
+ q.enqueue(account,"dialogs","");
+ CollectionScheduler.Task fresh=q.next(account,62000L);
+ assertEquals("dialogs",fresh.kind);
+ q.defer(fresh,122000L);
+ assertEquals("bookings",q.next(account,62001L).kind);
+ q.bookingProgress(old,"partial",1,20,"no_continuation_observed");
+ q.defer(old,Long.MAX_VALUE);
+ assertNull(q.next(account,62002L));
+ q.enqueue(account,"bookings",old.target);
+ assertTrue(q.next(account,62003L).revision>old.revision);
+ }finally{q.close();}
  }
 }
