@@ -19,7 +19,7 @@ final class CollectionScheduler {
  synchronized Task next(String account){return next(account,System.currentTimeMillis());}
  synchronized Task next(String account,long now){
  dispatchSchema();
- try(Cursor c=db.rawQuery("SELECT t.kind,t.target,t.revision FROM tasks t LEFT JOIN task_dispatch d ON d.account=t.account AND d.kind=t.kind AND d.target=t.target AND d.revision=t.revision WHERE t.account=? AND (d.retry_at IS NULL OR d.retry_at<=?) ORDER BY CASE WHEN t.kind='bookings' AND t.target<>'' THEN 0 WHEN t.kind='bookings' THEN 1 WHEN t.kind='dialogs' THEN 2 ELSE 3 END,t.rowid LIMIT 1",new String[]{account,Long.toString(now)})){return c.moveToFirst()?new Task(account,c.getString(0),c.getString(1),c.getLong(2)):null;}
+ try(Cursor c=db.rawQuery("SELECT t.kind,t.target,t.revision FROM tasks t LEFT JOIN task_dispatch d ON d.account=t.account AND d.kind=t.kind AND d.target=t.target AND d.revision=t.revision WHERE t.account=? AND (d.retry_at IS NULL OR d.retry_at<=?) ORDER BY CASE WHEN d.retry_at IS NULL THEN 0 ELSE 1 END,COALESCE(d.retry_at,0),CASE WHEN t.kind='bookings' AND t.target<>'' THEN 0 WHEN t.kind='bookings' THEN 1 WHEN t.kind='dialogs' THEN 2 ELSE 3 END,t.rowid LIMIT 1",new String[]{account,Long.toString(now)})){return c.moveToFirst()?new Task(account,c.getString(0),c.getString(1),c.getLong(2)):null;}
  }
  synchronized Task pendingDialogs(String account){
  try(Cursor c=db.rawQuery("SELECT revision FROM tasks WHERE account=? AND kind='dialogs' AND target=''",new String[]{account})){return c.moveToFirst()?new Task(account,"dialogs","",c.getLong(0)):null;}
@@ -28,6 +28,16 @@ final class CollectionScheduler {
  dispatchSchema();db.execSQL("INSERT OR REPLACE INTO task_dispatch VALUES(?,?,?,?,?)",new Object[]{t.account,t.kind,t.target,t.revision,until});
  }
  synchronized void complete(Task t){db.execSQL("DELETE FROM tasks WHERE account=? AND kind=? AND target=? AND revision=?",new Object[]{t.account,t.kind,t.target,t.revision});dispatchSchema();db.execSQL("DELETE FROM task_dispatch WHERE account=? AND kind=? AND target=? AND revision=?",new Object[]{t.account,t.kind,t.target,t.revision});}
+ static void createBookingProgress(SQLiteDatabase db){
+ db.execSQL("CREATE TABLE IF NOT EXISTS booking_progress(account TEXT NOT NULL,target TEXT NOT NULL,revision INTEGER NOT NULL,state TEXT NOT NULL,pages INTEGER NOT NULL,rows_seen INTEGER NOT NULL,reason TEXT NOT NULL,updated_ms INTEGER NOT NULL,PRIMARY KEY(account,target))");
+ }
+ synchronized void bookingProgress(Task t,String state,int pages,int rows,String reason){
+ createBookingProgress(db);
+ db.execSQL("INSERT OR REPLACE INTO booking_progress VALUES(?,?,?,?,?,?,?,?)",new Object[]{t.account,t.target,t.revision,state,pages,rows,reason,System.currentTimeMillis()});
+ }
+ synchronized void finishBookings(Task t,int pages,int rows){
+ db.beginTransaction();try{bookingProgress(t,"complete",pages,rows,"");complete(t);db.setTransactionSuccessful();}finally{db.endTransaction();}
+ }
  synchronized String checkpoint(String account,String channel){try(Cursor c=db.rawQuery("SELECT message_id FROM checkpoints WHERE account=? AND channel=?",new String[]{account,channel})){return c.moveToFirst()?c.getString(0):null;}}
  synchronized void commitMessages(Task task,org.json.JSONArray rows,String head)throws org.json.JSONException{
  if(!"messages".equals(task.kind)||head==null||head.isEmpty())throw new IllegalArgumentException("Invalid checkpoint");
@@ -42,9 +52,9 @@ final class CollectionScheduler {
  }
  static void export(Context c,java.util.zip.ZipOutputStream zip)throws java.io.IOException{
  CollectionScheduler q=new CollectionScheduler(c);
- try{q.db.beginTransaction();try{
+ try{q.dispatchSchema();createBookingProgress(q.db);q.db.beginTransaction();try{
  zip.putNextEntry(new java.util.zip.ZipEntry("collection.jsonl"));
- for(String table:new String[]{"tasks","messages","checkpoints","counters"})try(Cursor cur=q.db.rawQuery("SELECT * FROM "+table+" ORDER BY rowid",null)){while(cur.moveToNext()){org.json.JSONObject row=new org.json.JSONObject();try{row.put("table",table);for(int i=0;i<cur.getColumnCount();i++)row.put(cur.getColumnName(i),cur.getType(i)==Cursor.FIELD_TYPE_INTEGER?cur.getLong(i):cur.getString(i));}catch(org.json.JSONException e){throw new java.io.IOException(e);}zip.write((row.toString()+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
+ for(String table:new String[]{"tasks","messages","checkpoints","counters","task_dispatch","booking_progress"})try(Cursor cur=q.db.rawQuery("SELECT * FROM "+table+" ORDER BY rowid",null)){while(cur.moveToNext()){org.json.JSONObject row=new org.json.JSONObject();try{row.put("table",table);for(int i=0;i<cur.getColumnCount();i++)row.put(cur.getColumnName(i),cur.getType(i)==Cursor.FIELD_TYPE_INTEGER?cur.getLong(i):cur.getString(i));}catch(org.json.JSONException e){throw new java.io.IOException(e);}zip.write((row.toString()+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
  zip.closeEntry();q.db.setTransactionSuccessful();
  }finally{q.db.endTransaction();}}finally{q.close();}
  }
