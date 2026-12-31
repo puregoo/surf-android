@@ -13,10 +13,20 @@ final class DecemberExport {
  if(month==0)return null;
  java.util.regex.Matcher year=java.util.regex.Pattern.compile("(?<![0-9])20[0-9]{2}(?![0-9])").matcher(date);
  if(year.find())return java.time.YearMonth.of(Integer.parseInt(year.group()),month);
- if(!java.util.Arrays.asList("completed","canceled","canceledByClient").contains(status))return null;
+ // Explicit years win. Historical rows use the most recent occurrence of the month.
+ if(java.util.Arrays.asList("confirmed","pending").contains(status)){
+ java.time.YearMonth candidate=java.time.YearMonth.of(now.getYear(),month);
+ if(candidate.equals(now))return candidate;
+ // The live catalog can contain upcoming appointments across the New Year.
+ java.time.YearMonth next=now.plusMonths(1),following=now.plusMonths(2);
+ if(month==next.getMonthValue())return next;
+ if(month==following.getMonthValue())return following;
+ }
+ if(!java.util.Arrays.asList("completed","canceled","canceledByClient","cancelled","cancelled_by_client","cancelled_by_provider").contains(status))return null;
  return java.time.YearMonth.of(now.getYear()-(month>now.getMonthValue()?1:0),month);
  }
  static java.time.LocalDate bookingDay(String date,java.time.YearMonth month){
+ date=date.replace('\u00a0',' ').replace('\u202f',' ');
  java.util.regex.Matcher iso=java.util.regex.Pattern.compile("20[0-9]{2}-[0-9]{2}-([0-9]{2})").matcher(date);
  java.util.regex.Matcher ru=java.util.regex.Pattern.compile("(?iu)(?<![0-9])([0-9]{1,2})\\s+(?:январ|феврал|март|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр)").matcher(date);
  try{return month.atDay(Integer.parseInt(iso.find()?iso.group(1):ru.find()?ru.group(1):"0"));}catch(java.time.DateTimeException|NumberFormatException e){return null;}
