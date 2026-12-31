@@ -40,7 +40,13 @@ public final class SurfCoreService extends Service {
  private void collect(){
  if(!running||!BrowserSession.detached()||BrowserSession.busy())return;
  long now=SystemClock.elapsedRealtime();if(now<nextCollection)return;
- nextCollection=now+15000;try{collector.tick();BookingPhoneResolver.tick(this);AvailabilityCollector.tick(this);}catch(RuntimeException e){DiagnosticLog.add("WARN","Collection tick failed: "+e.getClass().getSimpleName());}
+ nextCollection=now+15000;
+ String account=ObservedEvent.verifiedAccount();
+ if(account!=null){
+ CollectionScheduler q=new CollectionScheduler(this);
+ try{q.flushBookingSync(account,20);}catch(RuntimeException e){ResearchLog.add("LIFECYCLE","booking.outbox.flush_failed "+e.getClass().getSimpleName());}finally{q.close();}
+ }
+ try{collector.tick();BookingPhoneResolver.tick(this);AvailabilityCollector.tick(this);}catch(RuntimeException e){ResearchLog.add("LIFECYCLE","collection.tick_failed "+e.getClass().getSimpleName());DiagnosticLog.add("WARN","Collection tick failed: "+e.getClass().getSimpleName());}
  }
  private final WebHealthMonitor monitor=new WebHealthMonitor();
  private final Runnable tick=new Runnable(){public void run(){
